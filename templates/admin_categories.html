@@ -1,0 +1,159 @@
+<link rel="stylesheet" href="/static/melodi_product/css/product_admin.css">
+<script src="/static/melodi_product/js/dynamic_fields.js"></script>
+
+<!-- Page Header -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="mb-1 fw-bold">{{ t('melodi_product.categories_d_offres_commerciales', 'Catégories d\'Offres Commerciales') }}</h4>
+    <p class="text-muted small mb-0">{{ t('melodi_product.arborescence_hierarchique_avec_traductions', 'Arborescence hiérarchique avec traductions et bannières médias') }}</p>
+  </div>
+</div>
+
+<div class="mp-split-layout">
+  <!-- Form Add/Edit -->
+  <div class="card shadow-sm border-0">
+    <div class="card-header bg-white border-bottom py-3">
+      <h6 class="mb-0 fw-bold d-flex align-items-center gap-2">
+        <img src="/static_base_icons?name=add_circle&fill=%234f46e5" alt="" style="width:18px;height:18px;">
+        {{ t('melodi_product.ajouter_editer', 'Ajouter / Éditer') }}
+      </h6>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="/admin/melodi_product/categories" class="mp-form" id="categoryForm">
+        <input type="hidden" name="id" id="cat_id" value="">
+
+        <div class="mb-3">
+          <label class="form-label">{{ t('melodi_product.code', 'Code *') }}</label>
+          <input type="text" name="code" id="cat_code" required placeholder="Ex: HIGH-TECH" class="form-control">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">{{ t('melodi_product.nom_par_defaut', 'Nom par défaut *') }}</label>
+          <input type="text" name="name" id="cat_name" required placeholder="Ex: Électronique & High-Tech" class="form-control">
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">{{ t('melodi_product.categorie_parente', 'Catégorie Parente') }}</label>
+          <select name="parent_id" id="cat_parent_id" class="form-select">
+            <option value="">{{ t('melodi_product.racine_aucune', '-- Racine (Aucune) --') }}</option>
+            {% for c in categories %}
+            <option value="{{ c.id }}">{{ c.name }} ({{ c.code }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- ══ Traductions (Visual Builder) ══ -->
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <label class="form-label mb-0 d-flex align-items-center gap-1" style="font-size:0.75rem;">
+              <img src="/static_base_icons?name=translate&fill=%234f46e5" alt="" style="width:14px;height:14px;">
+              {{ t('melodi_product.traductions', 'Traductions') }}
+            </label>
+            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size:0.7rem;" onclick="addTranslation('cat_translations_container', 'cat_translations_hidden')">
+              <img src="/static_base_icons?name=add&fill=%234f46e5" alt="" style="width:12px;height:12px;">
+              {{ t('melodi_product.langue', 'Langue') }}
+            </button>
+          </div>
+          <input type="hidden" name="translations" id="cat_translations_hidden" value="{}">
+          <div id="cat_translations_container"></div>
+        </div>
+
+        <!-- ══ Médias (Visual Builder) ══ -->
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <label class="form-label mb-0 d-flex align-items-center gap-1" style="font-size:0.75rem;">
+              <img src="/static_base_icons?name=perm_media&fill=%23059669" alt="" style="width:14px;height:14px;">
+              {{ t('melodi_product.medias', 'Médias') }}
+            </label>
+            <button type="button" class="btn btn-outline-success btn-sm py-0 px-2 d-inline-flex align-items-center gap-1" style="font-size:0.7rem;" onclick="addMedia('cat_media_container', 'cat_media_hidden')">
+              <img src="/static_base_icons?name=add_a_photo&fill=%23059669" alt="" style="width:12px;height:12px;">
+              {{ t('melodi_product.media', 'Média') }}
+            </button>
+          </div>
+          <input type="hidden" name="media" id="cat_media_hidden" value="[]">
+          <div id="cat_media_container"></div>
+        </div>
+
+        <button type="submit" class="btn btn-dark btn-sm w-100 shadow-sm">
+          <img src="/static_base_icons?name=save&fill=white" alt="" style="width:16px;height:16px;" class="me-1">
+          {{ t('melodi_product.enregistrer_la_categorie', 'Enregistrer la Catégorie') }}
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Categories Table -->
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+      <div class="mp-table-wrap">
+        <table class="table mp-table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th class="ps-4">{{ t('melodi_product.code', 'Code') }}</th>
+              <th>{{ t('melodi_product.nom', 'Nom') }}</th>
+              <th>{{ t('melodi_product.parent', 'Parent') }}</th>
+              <th>{{ t('melodi_product.position', 'Position') }}</th>
+              <th>{{ t('melodi_product.statut', 'Statut') }}</th>
+              <th class="text-end pe-4">{{ t('melodi_product.actions', 'Actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in categories %}
+            <tr>
+              <td class="ps-4 font-monospace fw-bold text-muted">{{ c.code }}</td>
+              <td>
+                <h6 class="mb-0" style="font-size:0.875rem; font-weight:600; color:#1e293b;">{{ c.name }}</h6>
+              </td>
+              <td class="text-muted small">{{ c.parent_name or 'Racine' }}</td>
+              <td>
+                <span class="badge bg-secondary-subtle text-dark border px-2 py-1 font-monospace" style="font-size:0.75rem;">{{ c.position }}</span>
+              </td>
+              <td>
+                {% if c.is_active %}
+                <span class="badge bg-success-subtle text-success border border-success">{{ t('melodi_product.actif', 'Actif') }}</span>
+                {% else %}
+                <span class="badge bg-danger-subtle text-danger border border-danger">{{ t('melodi_product.inactif', 'Inactif') }}</span>
+                {% endif %}
+              </td>
+              <td class="text-end pe-4">
+                <button onclick='editCategory({{ c | tojson }})' class="btn btn-sm btn-light border-0" title="{{ t('melodi_product.modifier', 'Modifier') }}">
+                  <img src="/static_base_icons?name=edit" alt="{{ t('melodi_product.modifier', 'Modifier') }}" style="width:18px;height:18px;">
+                </button>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="6" class="text-center py-5 text-muted">
+                <img src="/static_base_icons?name=category&fill=%23999" alt="" style="width:36px;height:36px;" class="d-block mx-auto mb-2 opacity-50">
+                {{ t('melodi_product.aucune_categorie_enregistree', 'Aucune catégorie enregistrée') }}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Init builders on page load with empty data
+document.addEventListener('DOMContentLoaded', function() {
+  initTranslationsBuilder('cat_translations_container', 'cat_translations_hidden', {});
+  initMediaBuilder('cat_media_container', 'cat_media_hidden', []);
+});
+
+function editCategory(cat) {
+    document.getElementById('cat_id').value = cat.id;
+    document.getElementById('cat_code').value = cat.code;
+    document.getElementById('cat_name').value = cat.name;
+    document.getElementById('cat_parent_id').value = cat.parent_id || '';
+
+    // Re-init visual builders with the category's data
+    initTranslationsBuilder('cat_translations_container', 'cat_translations_hidden', cat.translations || {});
+    initMediaBuilder('cat_media_container', 'cat_media_hidden', cat.media || []);
+
+    // Scroll to form
+    document.getElementById('cat_code').focus();
+}
+</script>

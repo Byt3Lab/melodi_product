@@ -1,0 +1,321 @@
+<link rel="stylesheet" href="/static/melodi_product/css/product_admin.css">
+
+<!-- Page Header -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h4 class="mb-1 fw-bold text-dark">{{ t('melodi_product.grille_des_tarifs_degressifs', 'Grille des Tarifs Dégressifs au Volume') }}</h4>
+    <p class="text-muted small mb-0">{{ t('melodi_product.regles_de_prix_degressifs', 'Règles de prix dégressifs basées sur les seuils de quantité atomiques et le ciblage géographique') }}</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    {% if selected_product %}
+    <button type="button" class="btn btn-emerald btn-sm px-3 shadow-sm d-flex align-items-center gap-1 text-white" 
+            style="background-color:#059669; border-color:#059669;"
+            onclick="openVolumePriceModalForProduct('{{ selected_product.id }}', '{{ selected_product.sku }}')">
+      <img src="/static_base_icons?name=add_circle&fill=white" alt="" style="width:16px;height:16px;">
+      <span>{{ t('melodi_product.ajouter_un_tarif_au', 'Ajouter un tarif au volume à') }} <strong>{{ selected_product.sku }}</strong></span>
+    </button>
+    {% endif %}
+    <button type="button" class="btn btn-primary btn-sm px-3 shadow-sm d-flex align-items-center gap-1" onclick="openVolumePriceModal()">
+      <img src="/static_base_icons?name=add&fill=white" alt="" style="width:16px;height:16px;">
+      <span>{{ t('melodi_product.nouveau_tarif_volume', 'Nouveau Tarif Volume') }}</span>
+    </button>
+    <a href="/admin/melodi_product/prices" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1">
+      <img src="/static_base_icons?name=sell" alt="" style="width:16px;height:16px;">
+      <span>{{ t('melodi_product.prix_standards', 'Prix Standards') }}</span>
+    </a>
+  </div>
+</div>
+
+<!-- Filters Bar -->
+<div class="card shadow-sm border-0 mb-4 bg-white">
+  <div class="card-body py-3">
+    <form method="GET" action="/admin/melodi_product/volume_prices" class="row g-2 align-items-end">
+      <!-- Filter Product Component Slot -->
+      <div class="col-md-4">
+        <!-- MELODI_CHILDREN:product_filter -->
+      </div>
+
+      <!-- Filter Branch Component Slot -->
+      <div class="col-md-4">
+        <!-- MELODI_CHILDREN:branch_filter -->
+      </div>
+
+      <!-- Filter Target Level -->
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold text-muted mb-1">{{ t('melodi_product.niveau_ciblage', 'Niveau Ciblage') }}</label>
+        <select name="target_level" class="form-select form-select-sm">
+          <option value="">{{ t('melodi_product.tous_les_niveaux', 'Tous les niveaux') }}</option>
+          <option value="global" {% if active_target_level == 'global' %}selected{% endif %}>{{ t('melodi_product.global', 'Global') }}</option>
+          <option value="country" {% if active_target_level == 'country' %}selected{% endif %}>{{ t('melodi_product.pays', 'Pays') }}</option>
+          <option value="region" {% if active_target_level == 'region' %}selected{% endif %}>{{ t('melodi_product.region', 'Région') }}</option>
+          <option value="city" {% if active_target_level == 'city' %}selected{% endif %}>{{ t('melodi_product.ville', 'Ville') }}</option>
+          <option value="branch" {% if active_target_level == 'branch' %}selected{% endif %}>{{ t('melodi_product.agence', 'Agence') }}</option>
+        </select>
+      </div>
+
+      <!-- Submit & Reset Buttons -->
+      <div class="col-md-1 d-flex gap-1">
+        <button type="submit" class="btn btn-dark btn-sm w-100" title="{{ t('melodi_product.appliquer_les_filtres', 'Appliquer les filtres') }}">
+          {{ t('melodi_product.filtrer', 'Filtrer') }}
+        </button>
+        {% if active_product_id or active_search or active_target_level or (active_branch_id and active_branch_id != 'all' and active_branch_id != session_branch) %}
+        <a href="/admin/melodi_product/volume_prices" class="btn btn-outline-secondary btn-sm" title="{{ t('melodi_product.reinitialiser_les_filtres', 'Réinitialiser les filtres') }}">
+          <img src="/static_base_icons?name=refresh" style="width:14px;height:14px;">
+        </a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Active Filter Badges Info -->
+{% if selected_product %}
+<div class="alert alert-primary border-0 shadow-sm mb-3 d-flex align-items-center justify-content-between py-2 px-3">
+  <div class="d-flex align-items-center gap-2">
+    <img src="/static_base_icons?name=filter_alt&fill=%230284c7" style="width:18px;height:18px;">
+    <span class="small">{{ t('melodi_product.filtre_actif_sur_le', 'Filtre actif sur le produit :') }} <strong>{{ selected_product.sku }}</strong> ({{ selected_product.template_name or 'Produit' }})</span>
+  </div>
+  <a href="/admin/melodi_product/volume_prices{% if active_branch_id %}?branch_id={{ active_branch_id }}{% endif %}" class="btn-close btn-sm" title="Fermer le filtre produit"></a>
+</div>
+{% endif %}
+
+<!-- Full Width Volume Prices Table Card -->
+<div class="card shadow-sm border-0">
+  <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+    <h6 class="mb-0 fw-bold d-flex align-items-center gap-2">
+      <img src="/static_base_icons?name=payments&fill=%234f46e5" style="width:18px;height:18px;">
+      Paliers Tarifaires au Volume ({{ volume_prices|length }})
+    </h6>
+    <span class="text-muted small">{{ t('melodi_product.les_reductions_au_volume', 'Les réductions au volume s\'appliquent automatiquement en caisse dès l\'atteinte du seuil') }}</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="mp-table-wrap">
+      <table class="table mp-table table-hover align-middle mb-0">
+        <thead class="bg-light">
+          <tr>
+            <th class="ps-4">{{ t('melodi_product.produit_sku', 'Produit SKU') }}</th>
+            <th>{{ t('melodi_product.seuil_atomique_min', 'Seuil Atomique Min') }}</th>
+            <th>{{ t('melodi_product.prix_unitaire_reduit', 'Prix Unitaire Réduit') }}</th>
+            <th>{{ t('melodi_product.ciblage_geographique', 'Ciblage Géographique') }}</th>
+            <th>{{ t('melodi_product.statut', 'Statut') }}</th>
+            <th class="text-end pe-4">{{ t('melodi_product.actions', 'Actions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for vp in volume_prices %}
+          <tr>
+            <td class="ps-4">
+              <div class="d-flex flex-column">
+                <span class="font-monospace fw-bold" style="color:#4f46e5;">{{ vp.product_sku or vp.product_id }}</span>
+                {% if vp.product_name %}
+                <span class="small text-muted">{{ vp.product_name }}</span>
+                {% endif %}
+              </div>
+            </td>
+            <td>
+              <span class="badge bg-dark-subtle text-dark fw-bold border px-2.5 py-1 fs-6">≥ {{ vp.min_quantity }}</span>
+            </td>
+            <td class="fw-bold fs-6 text-success">
+              {{ "%.2f"|format(vp.discount_unit_price) }} FCFA
+            </td>
+            <td>
+              {% if vp.target_level == 'branch' %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">Agence: {{ vp.branch_id }}</span>
+              {% elif vp.target_level == 'city' %}
+                <span class="badge bg-warning-subtle text-dark border border-warning-subtle px-2 py-1">Ville: {{ vp.city_name or vp.city_id }}</span>
+              {% elif vp.target_level == 'region' %}
+                <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1">Région: {{ vp.region_name or vp.region_id }}</span>
+              {% elif vp.target_level == 'country' %}
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">Pays: {{ vp.country_name or vp.country_id }}</span>
+              {% else %}
+                <span class="badge bg-secondary-subtle text-dark border px-2 py-1">{{ t('melodi_product.global_toutes_zones', 'Global (Toutes zones)') }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if vp.is_active %}
+              <span class="badge bg-success-subtle text-success border border-success px-2 py-1">{{ t('melodi_product.actif', 'Actif') }}</span>
+              {% else %}
+              <span class="badge bg-secondary-subtle text-dark border px-2 py-1">{{ t('melodi_product.masque', 'Masqué') }}</span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-4">
+              <button type="button" class="btn btn-sm btn-outline-primary me-1 px-2 py-1 d-inline-flex align-items-center gap-1" 
+                      title="{{ t('melodi_product.modifier_cette_regle', 'Modifier cette règle') }}" onclick='editVolumePrice({{ vp|tojson|safe }})'>
+                <img src="/static_base_icons?name=edit&fill=%234f46e5" alt="{{ t('melodi_product.editer', 'Éditer') }}" style="width:14px;height:14px;">
+                <span>{{ t('melodi_product.modifier', 'Modifier') }}</span>
+              </button>
+              <form method="POST" action="/admin/melodi_product/volume_prices" class="d-inline" onsubmit="return confirm('{{ t("melodi_product.confirmer_suppression_regle", "Supprimer cette règle au volume ?") }}');">
+                <input type="hidden" name="action_type" value="delete_volume_price">
+                <input type="hidden" name="id" value="{{ vp.id }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger px-2 py-1 d-inline-flex align-items-center gap-1" title="{{ t('melodi_product.supprimer', 'Supprimer') }}">
+                  <img src="/static_base_icons?name=delete&fill=%23ef4444" alt="{{ t('melodi_product.supprimer', 'Supprimer') }}" style="width:14px;height:14px;">
+                  <span>{{ t('melodi_product.supprimer', 'Supprimer') }}</span>
+                </button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="text-center py-5 text-muted">
+              <img src="/static_base_icons?name=payments&fill=%23999" alt="" style="width:42px;height:42px;" class="d-block mx-auto mb-2 opacity-40">
+              <p class="mb-1 fw-medium">{{ t('melodi_product.aucun_tarif_degressif_au', 'Aucun tarif dégressif au volume ne correspond aux critères') }}</p>
+              <button type="button" class="btn btn-sm btn-primary mt-2" onclick="openVolumePriceModal()">
+                {{ t('melodi_product.ajouter_une_regle_au', '+ Ajouter une règle au volume') }}
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Formulation (Ajout / Édition Tarif Volume) -->
+<div class="modal fade" id="volumePriceModal" tabindex="-1" aria-labelledby="volumePriceModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-light py-3">
+        <h6 class="modal-header-title mb-0 fw-bold d-flex align-items-center gap-2" id="volumePriceModalLabel">
+          <img src="/static_base_icons?name=add_circle&fill=%234f46e5" style="width:20px;height:20px;">
+          <span id="modal_vp_title">{{ t('melodi_product.nouveau_palier_degressif', 'Nouveau Palier Dégressif') }}</span>
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('melodi_product.fermer', 'Fermer') }}"></button>
+      </div>
+      <form method="POST" action="/admin/melodi_product/volume_prices" id="vp_form">
+        <div class="modal-body p-4">
+          <input type="hidden" name="id" id="vp_id" value="">
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">{{ t('melodi_product.produit_variant', 'Produit / Variant *') }}</label>
+            <select name="product_id" id="vp_product_id" required class="form-select">
+              <option value="">{{ t('melodi_product.selectionner_le_produit', '-- Sélectionner le produit --') }}</option>
+              {% for p in products %}
+              <option value="{{ p.id }}">
+                {{ p.sku }} (Base: {{ "%.2f"|format(p.base_price) }})
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">{{ t('melodi_product.quantite_minimale', 'Quantité Minimale *') }}</label>
+              <input type="number" step="0.0001" name="min_quantity" id="vp_min_quantity" required placeholder="Ex: 30" class="form-control fw-bold">
+              <div class="form-text">{{ t('melodi_product.seuil_d_unites_atomiques', 'Seuil d\'unités atomiques.') }}</div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">{{ t('melodi_product.prix_unitaire_reduit', 'Prix Unitaire Réduit *') }}</label>
+              <div class="input-group">
+                <input type="number" step="0.01" name="discount_unit_price" id="vp_discount_unit_price" required placeholder="0.00" class="form-control fw-bold text-success">
+                <span class="input-group-text bg-light small fw-bold">{{ t('melodi_product.fcfa', 'FCFA') }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" name="is_active" id="vp_is_active" checked>
+            <label class="form-check-label fw-medium" for="vp_is_active">{{ t('melodi_product.regle_active', 'Règle active') }}</label>
+          </div>
+
+          <hr class="my-3">
+          <h6 class="fw-bold mb-1 text-primary" style="font-size:0.85rem;">{{ t('melodi_product.ciblage_geographique_optionnel', 'Ciblage Géographique (Optionnel)') }}</h6>
+          <p class="text-muted small mb-3">{{ t('melodi_product.si_aucun_ciblage_n', 'Si aucun ciblage n\'est sélectionné, ce palier s\'appliquera à toutes les agences.') }}</p>
+
+          <div class="row g-2 mb-2">
+            <div class="col-md-6">
+              <label class="form-label small">{{ t('melodi_product.pays', 'Pays') }}</label>
+              <select name="country_id" id="vp_country_id" class="form-select form-select-sm">
+                <option value="">{{ t('melodi_product.tous_les_pays', '-- Tous les Pays --') }}</option>
+                {% for c in countries %}
+                <option value="{{ c.code_iso }}">{{ c.name }} ({{ c.code_iso }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small">{{ t('melodi_product.region', 'Région') }}</label>
+              <select name="region_id" id="vp_region_id" class="form-select form-select-sm">
+                <option value="">{{ t('melodi_product.toutes_les_regions', '-- Toutes les Régions --') }}</option>
+                {% for r in regions %}
+                <option value="{{ r.id }}">{{ r.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label class="form-label small">{{ t('melodi_product.ville', 'Ville') }}</label>
+              <select name="city_id" id="vp_city_id" class="form-select form-select-sm">
+                <option value="">{{ t('melodi_product.toutes_les_villes', '-- Toutes les Villes --') }}</option>
+                {% for ci in cities %}
+                <option value="{{ ci.id }}">{{ ci.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small">{{ t('melodi_product.agence_specifique', 'Agence Spécifique') }}</label>
+              <select name="branch_id" id="vp_branch_id" class="form-select form-select-sm">
+                <option value="">{{ t('melodi_product.toutes_les_agences', '-- Toutes les Agences --') }}</option>
+                {% for b in branches %}
+                <option value="{{ b.branch_id }}">{{ b.name }} ({{ b.code }})</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="alert alert-info py-2 px-3 small border-0 mb-0">
+            <strong>{{ t('melodi_product.remarque', 'Remarque :') }}</strong> {{ t('melodi_product.si_une_regle_existe', 'Si une règle existe déjà pour ce produit, ce seuil et ce ciblage, elle sera automatiquement mise à jour.') }}
+          </div>
+        </div>
+
+        <div class="modal-footer bg-light py-2">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">{{ t('melodi_product.annuler', 'Annuler') }}</button>
+          <button type="submit" class="btn btn-sm btn-primary px-4 shadow-sm" id="btn_submit_vp_modal">{{ t('melodi_product.enregistrer_la_regle', 'Enregistrer la Règle') }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+let volumePriceModalInstance = null;
+
+function getVolumePriceModalInstance() {
+  if (!volumePriceModalInstance) {
+    const el = document.getElementById('volumePriceModal');
+    volumePriceModalInstance = new bootstrap.Modal(el);
+  }
+  return volumePriceModalInstance;
+}
+
+function openVolumePriceModal() {
+  document.getElementById('vp_id').value = '';
+  document.getElementById('vp_form').reset();
+  document.getElementById('modal_vp_title').innerText = 'Nouveau Palier Dégressif';
+  document.getElementById('btn_submit_vp_modal').innerText = 'Enregistrer la Règle';
+  getVolumePriceModalInstance().show();
+}
+
+function openVolumePriceModalForProduct(productId, productSku) {
+  openVolumePriceModal();
+  document.getElementById('vp_product_id').value = productId;
+  document.getElementById('modal_vp_title').innerText = 'Nouveau Tarif Volume pour ' + productSku;
+}
+
+function editVolumePrice(vpObj) {
+  document.getElementById('vp_id').value = vpObj.id || '';
+  document.getElementById('vp_product_id').value = vpObj.product_id || '';
+  document.getElementById('vp_min_quantity').value = vpObj.min_quantity || '0';
+  document.getElementById('vp_discount_unit_price').value = vpObj.discount_unit_price || '0.00';
+  document.getElementById('vp_is_active').checked = vpObj.is_active !== false;
+  document.getElementById('vp_country_id').value = vpObj.country_id || '';
+  document.getElementById('vp_region_id').value = vpObj.region_id || '';
+  document.getElementById('vp_city_id').value = vpObj.city_id || '';
+  document.getElementById('vp_branch_id').value = vpObj.branch_id || '';
+
+  document.getElementById('modal_vp_title').innerText = 'Modifier le Palier Volume';
+  document.getElementById('btn_submit_vp_modal').innerText = 'Mettre à jour la Règle';
+  getVolumePriceModalInstance().show();
+}
+</script>

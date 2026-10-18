@@ -1,0 +1,117 @@
+<link rel="stylesheet" href="/static/melodi_product/css/product_admin.css">
+
+<!-- Page Header -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="mb-1 fw-bold">{{ t('melodi_product.modeles_de_produits_templates', 'Modèles de Produits (Templates)') }}</h4>
+    <p class="text-muted small mb-0">{{ t('melodi_product.definition_generale_des_articles', 'Définition générale des articles (Nom, Catégorie, Marque, UOM, i18n, Médias)') }}</p>
+  </div>
+  <a href="/admin/melodi_product/templates/form" class="btn btn-dark btn-sm shadow-sm d-inline-flex align-items-center gap-1">
+    <img src="/static_base_icons?name=add&fill=white" alt="" style="width:16px;height:16px;">
+    {{ t('melodi_product.nouveau_modele', 'Nouveau Modèle') }}
+  </a>
+</div>
+
+<!-- Filters Bar -->
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-3 bg-light-subtle">
+    <form method="GET" action="/admin/melodi_product/templates" class="row g-2 align-items-center">
+      <div class="col-md-4">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-white"><img src="/static_base_icons?name=search" alt="" style="width:16px;height:16px;"></span>
+          <input type="text" name="search" class="form-control form-control-sm" placeholder="{{ t('melodi_product.rechercher_un_modele', 'Rechercher un modèle...') }}" value="{{ active_search or '' }}">
+        </div>
+      </div>
+      <div class="col-md-3">
+        <!-- MELODI_CHILDREN:category_filter -->
+      </div>
+      <div class="col-md-3">
+        <!-- MELODI_CHILDREN:brand_filter -->
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-dark btn-sm w-100">{{ t('melodi_product.filtrer', 'Filtrer') }}</button>
+        <a href="/admin/melodi_product/templates" class="btn btn-outline-secondary btn-sm" title="{{ t('melodi_product.reinitialiser', 'Réinitialiser') }}">
+          <img src="/static_base_icons?name=clear" alt="Reset" style="width:18px;height:18px;">
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Templates Table -->
+<div class="card shadow-sm border-0">
+  <div class="card-body p-0">
+    <div class="mp-table-wrap">
+      <table class="table mp-table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-4">{{ t('melodi_product.code', 'Code') }}</th>
+            <th>{{ t('melodi_product.nom_du_modele', 'Nom du Modèle') }}</th>
+            <th>{{ t('melodi_product.type', 'Type') }}</th>
+            <th>{{ t('melodi_product.categorie', 'Catégorie') }}</th>
+            <th>{{ t('melodi_product.marque', 'Marque') }}</th>
+            <th>{{ t('melodi_product.unite_uom', 'Unité (UOM)') }}</th>
+            <th>{{ t('melodi_product.variants', 'Variants') }}</th>
+            <th>{{ t('melodi_product.statut', 'Statut') }}</th>
+            <th class="text-end pe-4">{{ t('melodi_product.actions', 'Actions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tmpl in templates %}
+          <tr>
+            <td class="ps-4 font-monospace fw-bold text-muted">{{ tmpl.code or '—' }}</td>
+            <td>
+              <h6 class="mb-0" style="font-size:0.875rem; font-weight:600; color:#1e293b;">{{ tmpl.name }}</h6>
+            </td>
+            <td>
+              {% if tmpl.product_type %}
+              <span class="badge bg-indigo-subtle text-indigo border border-indigo-subtle px-2 py-1" style="font-size:0.72rem; background:#e0e7ff; color:#3730a3;">
+                {{ tmpl.product_type | capitalize }}
+              </span>
+              {% else %}
+              <span class="text-muted small" style="font-size:0.75rem;">{{ t('melodi_product.standard', 'Standard') }}</span>
+              {% endif %}
+            </td>
+            <td class="text-muted">{{ tmpl.category_name or '—' }}</td>
+            <td class="text-muted">{{ tmpl.brand_name or '—' }}</td>
+            <td>
+              <span class="badge bg-secondary-subtle text-dark border px-2 py-1" style="font-size:0.75rem;">{{ tmpl.uom_name }}</span>
+            </td>
+            <td>
+              <span class="badge bg-primary-subtle text-primary border border-primary px-2 py-1 fw-bold" style="font-size:0.75rem;">{{ tmpl.variants_count }}</span>
+            </td>
+            <td>
+              {% if tmpl.is_active %}
+              <span class="badge bg-success-subtle text-success border border-success">{{ t('melodi_product.actif', 'Actif') }}</span>
+              {% else %}
+              <span class="badge bg-danger-subtle text-danger border border-danger">{{ t('melodi_product.inactif', 'Inactif') }}</span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-4">
+              <div class="d-flex justify-content-end align-items-center gap-1">
+                <a href="/admin/melodi_product/templates/form?id={{ tmpl.id }}" class="btn btn-sm btn-light border-0" title="{{ t('melodi_product.editer', 'Éditer') }}">
+                  <img src="/static_base_icons?name=edit" alt="{{ t('melodi_product.editer', 'Éditer') }}" style="width:18px;height:18px;">
+                </a>
+                <a href="/admin/melodi_product/products/form?template_id={{ tmpl.id }}" class="btn btn-sm btn-light border-0" title="{{ t('melodi_product.ajouter_un_variant', 'Ajouter un variant') }}">
+                  <img src="/static_base_icons?name=add_circle&fill=%234f46e5" alt="+ Variant" style="width:18px;height:18px;">
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="text-center py-5 text-muted">
+              <img src="/static_base_icons?name=description&fill=%23999" alt="" style="width:36px;height:36px;" class="d-block mx-auto mb-2 opacity-50">
+              {{ t('melodi_product.aucun_modele_enregistre', 'Aucun modèle enregistré') }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<style>
+  .table.mp-table h6 { font-size: 0.875rem; color: #2c3034; font-weight: 600; }
+</style>

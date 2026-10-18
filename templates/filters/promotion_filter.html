@@ -1,0 +1,326 @@
+{# Composant Réutilisable Autonome API-First: modules/melodi_product/templates/filters/promotion_filter.html #}
+{% set _selected = selected_promotion or promotion_id or active_promotion_id or '' %}
+{% set _selected_multi = selected_promotions or active_promotion_ids or [] %}
+{% set _param = param_name or 'promotion_id' %}
+{% set _label = label if label is defined else 'Promotions' %}
+{% set _show_label = show_label if show_label is defined else True %}
+{% set _allow_all = allow_all if allow_all is defined else True %}
+{% set _is_multi = is_multi if is_multi is defined else False %}
+{% set _max_selection = max_selection or 0 %}
+{% set _mode = mode or 'submit' %} {# Options: 'submit' | 'event' | 'fetch' #}
+{% set _fetch_url = fetch_url or '' %}
+{% set _api_url = api_url or '/api/melodi_product/promotions' %}
+{% set _style = style_type or 'modal' %} {# Options: 'select' | 'inline' | 'card' | 'modal' | 'popup' #}
+{% set _filter_id = filter_id or ('pmf_' ~ range(10000, 99999) | random) %}
+
+<div class="melodi-promotion-filter-component {{ css_class or '' }}"
+     id="{{ _filter_id }}"
+     data-melodi-filter="promotion"
+     data-param="{{ _param }}"
+     data-api-url="{{ _api_url }}"
+     data-mode="{{ _mode }}"
+     data-style="{{ _style }}"
+     data-is-multi="{{ 'true' if _is_multi else 'false' }}"
+     data-max-selection="{{ _max_selection }}"
+     data-initial-selected="{{ _selected }}"
+     data-initial-multi="{{ _selected_multi | tojson }}">
+
+  {% if _style == 'modal' or _style == 'popup' %}
+  <div class="melodi-promotion-container w-100">
+    <input type="hidden" name="{{ _param }}" class="promotion-hidden-input" value="{{ _selected if _selected and _selected != 'all' else '' }}">
+    {% if _show_label and _label %}
+    <label class="form-label small fw-semibold text-muted mb-1 d-block">{{ _label }}</label>
+    {% endif %}
+    <button type="button" class="btn btn-outline-secondary btn-sm w-100 d-inline-flex align-items-center justify-content-between gap-2 shadow-sm text-start btn-trigger-modal"
+            data-bs-toggle="modal" data-bs-target="#modal_{{ _filter_id }}">
+      <span class="d-inline-flex align-items-center gap-1.5 text-truncate">
+        <img src="/static_base_icons?name=local_offer&fill=%234f46e5" alt="" style="width:16px;height:16px;">
+        <strong class="promotion-btn-label text-dark">{{ t('melodi_product.chargement_des_promotions', 'Chargement des promotions...') }}</strong>
+      </span>
+      {% if _is_multi %}
+      <span class="badge bg-primary-subtle text-primary font-monospace ms-auto me-1 promotion-multi-badge">{{ t('melodi_product.multi', 'Multi') }}</span>
+      {% endif %}
+      <img src="/static_base_icons?name=arrow_drop_down" alt="" style="width:16px;height:16px;opacity:0.6;">
+    </button>
+    <div class="promotion-error d-none text-danger small mt-1">
+      {{ t('melodi_product.erreur_de_chargement', 'Erreur de chargement.') }} <button type="button" class="btn btn-link btn-sm p-0 btn-retry-promotion">{{ t('melodi_product.reessayer', 'Réessayer') }}</button>
+    </div>
+  </div>
+
+  <!-- Modal Popup -->
+  <div class="modal fade" id="modal_{{ _filter_id }}" tabindex="-1" aria-labelledby="modal_label_{{ _filter_id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-light py-3">
+          <h6 class="modal-title fw-bold mb-0 d-flex align-items-center gap-2" id="modal_label_{{ _filter_id }}">
+            <img src="/static_base_icons?name=local_offer&fill=%234f46e5" style="width:20px;height:20px;">
+            <span>{{ _label }}</span>
+          </h6>
+          {% if _is_multi and _max_selection > 0 %}
+          <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1 small ms-auto me-2">
+            Max : {{ _max_selection }}
+          </span>
+          {% endif %}
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('melodi_product.fermer', 'Fermer') }}"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div class="mb-3">
+            <input type="text" class="form-control form-control-sm search-promotion-input" placeholder="{{ t('melodi_product.rechercher_une_promotion', 'Rechercher une promotion...') }}">
+          </div>
+          <div class="list-group list-group-flush border rounded overflow-hidden promotion-modal-list" style="max-height:280px; overflow-y:auto;">
+            <div class="p-3 text-center text-muted small promotion-loading-spinner">
+              <span class="spinner-border spinner-border-sm me-2 text-primary" role="status"></span>
+              {{ t('melodi_product.chargement_des_promotions_depuis', 'Chargement des promotions depuis le serveur...') }}
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light py-2 px-3 justify-content-between">
+          <span class="small text-muted selection-count-label">{{ t('melodi_product.0_selectionnee_s', '0 sélectionnée(s)') }}</span>
+          <div>
+            <button type="button" class="btn btn-outline-secondary btn-sm me-1" data-bs-dismiss="modal">{{ t('melodi_product.annuler', 'Annuler') }}</button>
+            <button type="button" class="btn btn-dark btn-sm px-4 btn-confirm-promotion" data-bs-dismiss="modal">{{ t('melodi_product.valider_la_selection', 'Valider la sélection') }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="d-inline-flex align-items-center gap-2 w-100">
+    {% if _show_label and _label %}
+    <label class="form-label mb-0 small fw-semibold text-muted">{{ _label }}</label>
+    {% endif %}
+    <select name="{{ _param }}" class="form-select form-select-sm promotion-select-el">
+      <option value="">{{ t('melodi_product.chargement', 'Chargement...') }}</option>
+    </select>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+if (typeof MelodiPromotionFilter === 'undefined') {
+  window.MelodiPromotionFilter = class MelodiPromotionFilter {
+    constructor(container) {
+      this.container = container;
+      this.id = container.id;
+      this.modalEl = document.getElementById('modal_' + this.id) || container;
+      this.paramName = container.dataset.param || 'promotion_id';
+      this.apiUrl = container.dataset.apiUrl || '/api/melodi_product/promotions';
+      this.mode = container.dataset.mode || 'submit';
+      this.isMulti = container.dataset.isMulti === 'true';
+      this.maxSelection = parseInt(container.dataset.maxSelection || '0', 10);
+
+      this.cacheKey = 'melodi.cache.promotions';
+      this.items = [];
+
+      this.selectEl = container.querySelector('.promotion-select-el');
+      this.hiddenInput = container.querySelector('.promotion-hidden-input');
+      this.modalListEl = this.modalEl.querySelector('.promotion-modal-list');
+      this.btnLabelEl = container.querySelector('.promotion-btn-label');
+      this.errorEl = container.querySelector('.promotion-error');
+      this.retryBtn = container.querySelector('.btn-retry-promotion');
+      this.confirmBtn = this.modalEl.querySelector('.btn-confirm-promotion');
+      this.searchInput = this.modalEl.querySelector('.search-promotion-input');
+      this.countLabel = this.modalEl.querySelector('.selection-count-label');
+
+      let initialSelected = container.dataset.initialSelected;
+      let initialMulti = [];
+      try { initialMulti = JSON.parse(container.dataset.initialMulti || '[]'); } catch(e) {}
+
+      this.selectedValues = this.isMulti ? (Array.isArray(initialMulti) ? initialMulti : []) : (initialSelected || 'all');
+
+      this.init();
+    }
+
+    async init() {
+      if (this.retryBtn) this.retryBtn.addEventListener('click', () => this.loadItems());
+
+      if (this.searchInput) {
+        this.searchInput.addEventListener('input', (e) => {
+          const q = e.target.value.trim().toLowerCase();
+          const rows = this.modalEl.querySelectorAll('.promotion-item-row');
+          rows.forEach(r => {
+            const txt = (r.textContent || '').toLowerCase();
+            r.classList.toggle('d-none', !(!q || txt.includes(q)));
+          });
+        });
+      }
+
+      this.items = await this.loadItems();
+      this.render();
+
+      if (this.selectEl) {
+        this.selectEl.addEventListener('change', (e) => this.handleSingleSelection(e.target.value));
+      }
+
+      if (this.confirmBtn) {
+        this.confirmBtn.addEventListener('click', () => this.confirmSelection());
+      }
+    }
+
+    async loadItems() {
+      try {
+        const cached = localStorage.getItem(this.cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed.timestamp && (Date.now() - parsed.timestamp < 300000)) {
+            return parsed.data || [];
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const res = await fetch(this.apiUrl);
+        const json = await res.json();
+        let items = [];
+        if (json.success && Array.isArray(json.data)) {
+          items = json.data;
+        } else if (Array.isArray(json.items)) {
+          items = json.items;
+        } else if (Array.isArray(json)) {
+          items = json;
+        }
+
+        try {
+          localStorage.setItem(this.cacheKey, JSON.stringify({ timestamp: Date.now(), data: items }));
+        } catch (e) {}
+
+        return items;
+      } catch (err) {
+        console.error("Erreur de chargement des promotions:", err);
+        if (this.errorEl) this.errorEl.classList.remove('d-none');
+        return [];
+      }
+    }
+
+    render() {
+      if (this.selectEl) {
+        let opts = '<option value="all">Toutes les promotions</option>';
+        this.items.forEach(p => {
+          const pId = p.promotion_id || p.id;
+          const pName = p.name;
+          const isSel = (this.selectedValues === pId);
+          opts += `<option value="${pId}" ${isSel ? 'selected' : ''}>${pName}</option>`;
+        });
+        this.selectEl.innerHTML = opts;
+      }
+
+      if (this.modalListEl) {
+        let html = `
+          <label class="list-group-item list-group-item-action d-flex align-items-center gap-2 cursor-pointer promotion-item-row">
+            <input type="${this.isMulti ? 'checkbox' : 'radio'}" name="pmf_rad_${this.id}" value="all" class="form-check-input mt-0 promotion-chk" ${(!this.selectedValues || this.selectedValues === 'all' || (Array.isArray(this.selectedValues) && this.selectedValues.length === 0)) ? 'checked' : ''}>
+            <span class="fw-semibold text-muted">Toutes les promotions</span>
+          </label>
+        `;
+
+        this.items.forEach(p => {
+          const pId = p.promotion_id || p.id;
+          const pName = p.name;
+          const pVal = p.discount_value ? `(${p.discount_type === 'percentage' ? p.discount_value + '%' : p.discount_value + ' FCFA'})` : '';
+          const isChecked = this.isMulti 
+            ? (Array.isArray(this.selectedValues) && this.selectedValues.includes(pId))
+            : (this.selectedValues === pId);
+
+          html += `
+            <label class="list-group-item list-group-item-action d-flex align-items-center justify-content-between gap-2 cursor-pointer promotion-item-row">
+              <div class="d-flex align-items-center gap-2 overflow-hidden">
+                <input type="${this.isMulti ? 'checkbox' : 'radio'}" name="pmf_rad_${this.id}" value="${pId}" class="form-check-input mt-0 promotion-chk" ${isChecked ? 'checked' : ''}>
+                <span class="fw-semibold text-dark text-truncate">${pName}</span>
+                <span class="badge bg-success-subtle text-success small">${pVal}</span>
+              </div>
+            </label>
+          `;
+        });
+
+        this.modalListEl.innerHTML = html;
+
+        this.modalListEl.querySelectorAll('.promotion-chk').forEach(chk => {
+          chk.addEventListener('change', () => this.updateCount());
+        });
+      }
+
+      this.updateBtnLabel();
+      this.updateCount();
+    }
+
+    updateCount() {
+      if (!this.countLabel || !this.modalListEl) return;
+      const checked = this.modalListEl.querySelectorAll('.promotion-chk:checked');
+      let count = 0;
+      checked.forEach(c => { if (c.value !== 'all') count++; });
+      this.countLabel.textContent = `${count} sélectionnée(s)`;
+    }
+
+    updateBtnLabel() {
+      if (!this.btnLabelEl) return;
+      if (this.isMulti && Array.isArray(this.selectedValues)) {
+        if (this.selectedValues.length === 0) {
+          this.btnLabelEl.textContent = 'Toutes les promotions';
+        } else {
+          this.btnLabelEl.textContent = `${this.selectedValues.length} promotion(s) sélectionnée(s)`;
+        }
+      } else {
+        if (!this.selectedValues || this.selectedValues === 'all') {
+          this.btnLabelEl.textContent = 'Toutes les promotions';
+        } else {
+          const found = this.items.find(p => (p.promotion_id || p.id) === this.selectedValues);
+          this.btnLabelEl.textContent = found ? found.name : 'Promotion sélectionnée';
+        }
+      }
+    }
+
+    confirmSelection() {
+      if (!this.modalListEl) return;
+      const checked = this.modalListEl.querySelectorAll('.promotion-chk:checked');
+      if (this.isMulti) {
+        const vals = [];
+        checked.forEach(c => { if (c.value !== 'all') vals.push(c.value); });
+        this.selectedValues = vals;
+        if (this.hiddenInput) this.hiddenInput.value = vals.join(',');
+      } else {
+        const val = checked.length > 0 ? checked[0].value : 'all';
+        this.selectedValues = val;
+        if (this.hiddenInput) this.hiddenInput.value = val === 'all' ? '' : val;
+      }
+
+      this.updateBtnLabel();
+      this.dispatchEvents();
+    }
+
+    handleSingleSelection(val) {
+      this.selectedValues = val;
+      if (this.hiddenInput) this.hiddenInput.value = val === 'all' ? '' : val;
+      this.updateBtnLabel();
+      this.dispatchEvents();
+    }
+
+    dispatchEvents() {
+      const customEvent = new CustomEvent('melodi:promotion-selected', {
+        bubbles: true,
+        cancelable: true,
+        detail: { value: this.selectedValues, param: this.paramName, container: this.container }
+      });
+      this.container.dispatchEvent(customEvent);
+      document.dispatchEvent(customEvent);
+
+      if (this.mode === 'submit') {
+        const form = this.container.closest('form');
+        if (form) form.submit();
+      }
+    }
+  }
+}
+
+(function() {
+  function init() {
+    const el = document.getElementById('{{ _filter_id }}');
+    if (el && !el._melodi_promotion_filter) {
+      el._melodi_promotion_filter = new window.MelodiPromotionFilter(el);
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+  } else {
+    init();
+  }
+})();
+</script>

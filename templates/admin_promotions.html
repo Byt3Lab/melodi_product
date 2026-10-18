@@ -1,0 +1,113 @@
+<link rel="stylesheet" href="/static/melodi_product/css/product_admin.css">
+
+<!-- Page Header -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="mb-1 fw-bold">{{ t('melodi_product.promotions_multi_niveaux', 'Promotions Multi-Niveaux') }}</h4>
+    <p class="text-muted small mb-0">{{ t('melodi_product.offres_promotionnelles_ciblees_par', 'Offres promotionnelles ciblées par Pays, Région, Ville, Branche ou Globales, applicables par Catégorie ou par Produit') }}</p>
+  </div>
+  <a href="/admin/melodi_product/promotions/form" class="btn btn-dark btn-sm shadow-sm d-inline-flex align-items-center gap-1">
+    <img src="/static_base_icons?name=add&fill=white" alt="" style="width:16px;height:16px;">
+    {{ t('melodi_product.creer_une_promotion', 'Créer une Promotion') }}
+  </a>
+</div>
+
+<!-- Promotions Table -->
+<div class="card shadow-sm border-0">
+  <div class="card-body p-0">
+    <div class="mp-table-wrap">
+      <table class="table mp-table table-hover align-middle mb-0">
+        <thead class="bg-light">
+          <tr>
+            <th class="ps-4">{{ t('melodi_product.nom_de_la_promotion', 'Nom de la Promotion') }}</th>
+            <th>{{ t('melodi_product.perimetre_geo', 'Périmètre Géo') }}</th>
+            <th>{{ t('melodi_product.remise', 'Remise') }}</th>
+            <th>{{ t('melodi_product.periode_d_activite', 'Période d\'Activité') }}</th>
+            <th>{{ t('melodi_product.ciblage_catalogue', 'Ciblage Catalogue') }}</th>
+            <th>{{ t('melodi_product.utilisations', 'Utilisations') }}</th>
+            <th>{{ t('melodi_product.statut', 'Statut') }}</th>
+            <th class="text-end pe-4">{{ t('melodi_product.actions', 'Actions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in promotions %}
+          <tr>
+            <td class="ps-4">
+              <h6 class="mb-0 fw-bold" style="font-size:0.875rem; color:#1e293b;">{{ p.name }}</h6>
+            </td>
+            <td>
+              {% if p.target_level == 'branch' %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">Agence: {{ p.branch_id }}</span>
+              {% elif p.target_level == 'city' %}
+                <span class="badge bg-warning-subtle text-dark border border-warning-subtle px-2 py-1">Ville: {{ p.city_name or p.city_id }}</span>
+              {% elif p.target_level == 'region' %}
+                <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1">Région: {{ p.region_name or p.region_id }}</span>
+              {% elif p.target_level == 'country' %}
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">Pays: {{ p.country_name or p.country_id }}</span>
+              {% else %}
+                <span class="badge bg-secondary-subtle text-dark border px-2 py-1">{{ t('melodi_product.global_toutes_zones', 'Global (Toutes zones)') }}</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="fw-bold fs-6" style="color:#059669;">
+                {% if p.discount_type == 'percentage' %}
+                -{{ "%.1f"|format(p.discount_value) }} %
+                {% else %}
+                -{{ "%.2f"|format(p.discount_value) }} FCFA
+                {% endif %}
+              </span>
+            </td>
+            <td class="text-muted small">
+              {{ p.start_date[:10] if p.start_date else '—' }} → {{ p.end_date[:10] if p.end_date else '—' }}
+            </td>
+            <td>
+              {% if p.categories_count and p.categories_count > 0 %}
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 fw-semibold">
+                📁 {{ p.categories_count }} Catégorie(s)
+              </span>
+              {% elif p.products_count and p.products_count > 0 %}
+              <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1 fw-semibold">
+                📦 {{ p.products_count }} Produit(s)
+              </span>
+              {% else %}
+              <span class="badge bg-secondary-subtle text-dark border px-2 py-1 fw-semibold">
+                {{ t('melodi_product.tout_le_catalogue', '🌐 Tout le catalogue') }}
+              </span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="font-monospace small fw-bold">
+                {{ p.current_usage_count or 0 }} / {{ p.max_usage_limit if (p.max_usage_limit is not none) else '∞' }}
+              </span>
+              {% if p.max_usage_limit is not none and (p.current_usage_count or 0) >= p.max_usage_limit %}
+              <span class="badge bg-danger text-white ms-1" style="font-size:0.65rem;">{{ t('melodi_product.quota_atteint', 'Quota Atteint') }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if p.is_active %}
+              <span class="badge bg-success-subtle text-success border border-success px-2 py-1">{{ t('melodi_product.active', 'Active') }}</span>
+              {% else %}
+              <span class="badge bg-danger-subtle text-danger border border-danger px-2 py-1">{{ t('melodi_product.inactive', 'Inactive') }}</span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-4">
+              <a href="/admin/melodi_product/promotions/form?id={{ p.id }}" class="btn btn-sm btn-outline-primary px-2 py-1 d-inline-flex align-items-center gap-1" title="{{ t('melodi_product.modifier', 'Modifier') }}">
+                <img src="/static_base_icons?name=edit&fill=%234f46e5" alt="{{ t('melodi_product.modifier', 'Modifier') }}" style="width:14px;height:14px;">
+                <span>{{ t('melodi_product.modifier', 'Modifier') }}</span>
+              </a>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="text-center py-5 text-muted">
+              <img src="/static_base_icons?name=local_offer&fill=%23999" alt="" style="width:42px;height:42px;" class="d-block mx-auto mb-2 opacity-40">
+              <p class="mb-1 fw-medium">{{ t('melodi_product.aucune_promotion_enregistree', 'Aucune promotion enregistrée') }}</p>
+              <a href="/admin/melodi_product/promotions/form" class="btn btn-sm btn-primary mt-2">{{ t('melodi_product.creer_une_promotion', '+ Créer une promotion') }}</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

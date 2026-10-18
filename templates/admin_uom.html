@@ -1,0 +1,352 @@
+<link rel="stylesheet" href="/static/melodi_product/css/product_admin.css">
+
+<!-- Page Header -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="mb-1 fw-bold">{{ t('melodi_product.systemes_unites_de_mesure', 'Systèmes & Unités de Mesure (UOM)') }}</h4>
+    <p class="text-muted small mb-0">{{ t('melodi_product.creation_et_derivation_de', 'Création et dérivation de systèmes de mesure à partir d\'unités existantes et ratios de conversion') }}</p>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Form Category & Unit -->
+  <div class="col-lg-4">
+    
+    <!-- Category Creation from Existing UOMs -->
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-header bg-white border-bottom py-3">
+        <h6 class="mb-0 fw-bold d-flex align-items-center gap-2">
+          <img src="/static_base_icons?name=category&fill=%234f46e5" alt="" style="width:18px;height:18px;">
+          {{ t('melodi_product.creer_un_systeme_de', 'Créer un Système de Mesure') }}
+        </h6>
+      </div>
+      <div class="card-body">
+        <form method="POST" action="/admin/melodi_product/uom" class="mp-form">
+          <input type="hidden" name="action_type" value="add_category">
+          
+          <div class="mb-3">
+            <label class="form-label fw-semibold">{{ t('melodi_product.nom_du_systeme_categorie', 'Nom du Système / Catégorie *') }}</label>
+            <input type="text" name="name" required placeholder="Ex: Mesures Textile, Conditionnement" class="form-control form-control-sm">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">{{ t('melodi_product.unite_atomique_de_reference', 'Unité Atomique de Référence (Base)') }}</label>
+            <select name="base_uom_id" class="form-select form-select-sm">
+              <option value="">{{ t('melodi_product.selectionner_une_unite_existante', '-- Sélectionner une unité existante comme base --') }}</option>
+              {% for u in uoms %}
+              <option value="{{ u.id }}">{{ u.name }} {% if u.category_name %}({{ u.category_name }}){% endif %}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text small">{{ t('melodi_product.cette_unite_deviendra_la', 'Cette unité deviendra la référence de base (Ratio = 1.0) du système.') }}</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">{{ t('melodi_product.rattacher_d_autres_unites', 'Rattacher d\'autres Unités Existantes') }}</label>
+            <select name="uom_ids" class="form-select form-select-sm" multiple style="height: 90px;">
+              {% for u in uoms %}
+              <option value="{{ u.id }}">{{ u.name }} (Ratio: {{ u.ratio_to_base }})</option>
+              {% endfor %}
+            </select>
+            <div class="form-text small">{{ t('melodi_product.maintenez', 'Maintenez') }} <code>{{ t('melodi_product.ctrl', 'Ctrl') }}</code> {{ t('melodi_product.ou', '(ou') }} <code>{{ t('melodi_product.cmd', 'Cmd') }}</code>{{ t('melodi_product.pour_selectionner_plusieurs_unites', ') pour sélectionner plusieurs unités.') }}</div>
+          </div>
+
+          <button type="submit" class="btn btn-outline-primary btn-sm w-100 shadow-sm fw-semibold">
+            <img src="/static_base_icons?name=add_circle&fill=%234f46e5" style="width:16px;height:16px;" class="me-1">
+            {{ t('melodi_product.creer_le_systeme_de', 'Créer le Système de Mesure') }}
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Unit Creation & Conversion -->
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+        <h6 class="mb-0 fw-bold d-flex align-items-center gap-2">
+          <img src="/static_base_icons?name=square_foot&fill=%234f46e5" alt="" style="width:18px;height:18px;">
+          <span id="uom_form_title">{{ t('melodi_product.unite_de_mesure_uom', 'Unité de Mesure (UOM)') }}</span>
+        </h6>
+        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none d-none" id="btn_cancel_edit" onclick="resetUomForm()">
+          {{ t('melodi_product.reinitialiser', 'Réinitialiser') }}
+        </button>
+      </div>
+      <div class="card-body">
+        <form method="POST" action="/admin/melodi_product/uom" class="mp-form" id="form_uom">
+          <input type="hidden" name="id" id="uom_id" value="">
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">{{ t('melodi_product.nom_de_l_unite', 'Nom de l\'Unité *') }}</label>
+            <input type="text" name="name" id="uom_name" required placeholder="Ex: Mètre, Rouleau, Carton, Balle" class="form-control form-control-sm">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">{{ t('melodi_product.systeme_categorie_uom', 'Système / Catégorie UOM') }}</label>
+            <select name="category_id" id="uom_category_id" class="form-select form-select-sm">
+              <option value="">{{ t('melodi_product.selectionner_un_systeme', '-- Sélectionner un système --') }}</option>
+              {% for c in uom_categories %}
+              <option value="{{ c.id }}">{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Existing UOM Reference Section -->
+          <div class="p-3 bg-light rounded border mb-3">
+            <div class="fw-bold text-dark mb-2 small d-flex align-items-center gap-1">
+              <img src="/static_base_icons?name=link&fill=%234f46e5" style="width:14px;height:14px;">
+              {{ t('melodi_product.derivation_a_partir_d', 'Dérivation à partir d\'une Unité Existante') }}
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label small mb-1">{{ t('melodi_product.se_referer_a_l', 'Se référer à l\'unité :') }}</label>
+              <select name="reference_uom_id" id="uom_reference_uom_id" class="form-select form-select-sm" onchange="recalculateUomRatio()">
+                <option value="">{{ t('melodi_product.definition_manuelle_du_ratio', '-- Définition manuelle du ratio --') }}</option>
+                {% for u in uoms %}
+                <option value="{{ u.id }}" data-ratio="{{ u.ratio_to_base }}" data-name="{{ u.name }}">{{ u.name }} (Base ratio: {{ u.ratio_to_base }})</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small mb-1">{{ t('melodi_product.relation', 'Relation :') }}</label>
+                <select name="uom_type" id="uom_type" class="form-select form-select-sm" onchange="recalculateUomRatio()">
+                  <option value="base">{{ t('melodi_product.unite_de_reference_base', 'Unité de référence (Base = 1.0)') }}</option>
+                  <option value="bigger" selected>{{ t('melodi_product.plus_grande_ref', 'Plus grande (> réf)') }}</option>
+                  <option value="smaller">{{ t('melodi_product.plus_petite', 'Plus petite (') }}< réf)</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small mb-1">{{ t('melodi_product.facteur', 'Facteur :') }}</label>
+                <input type="number" step="0.0001" name="conversion_factor" id="uom_conversion_factor" value="1.0" class="form-control form-control-sm" oninput="recalculateUomRatio()">
+              </div>
+            </div>
+
+            <!-- Dynamic Live Calculation Alert -->
+            <div class="alert alert-info py-2 px-2.5 mb-0 small" id="uom_calc_preview" style="font-size: 0.78rem;">
+              {{ t('melodi_product.selectionnez_une_unite_de', 'Sélectionnez une unité de référence pour calculer le ratio automatiquement.') }}
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">{{ t('melodi_product.ratio_final_par_rapport', 'Ratio Final par rapport à la Base *') }}</label>
+            <input type="number" step="0.0001" name="ratio_to_base" id="uom_ratio_to_base" required value="1.0" class="form-control form-control-sm">
+          </div>
+
+          <div class="mb-3 form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="is_base_unit" id="uom_is_base_unit">
+            <label class="form-check-label fw-semibold small" for="uom_is_base_unit">{{ t('melodi_product.est_l_unite_atomique', 'Est l\'Unité Atomique (Base = 1.0)') }}</label>
+          </div>
+
+          <button type="submit" class="btn btn-dark btn-sm w-100 shadow-sm fw-bold">
+            <img src="/static_base_icons?name=save&fill=white" alt="" style="width:16px;height:16px;" class="me-1">
+            {{ t('melodi_product.enregistrer_l_unite', 'Enregistrer l\'Unité') }}
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- UOM Reference Table -->
+  <div class="col-lg-8">
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-white border-bottom py-3 d-flex align-items-center justify-content-between">
+        <h6 class="mb-0 fw-bold">{{ t('melodi_product.referentiel_des_unites_de', 'Référentiel des Unités de Mesure') }}</h6>
+        <span class="badge bg-secondary-subtle text-dark border">{{ uoms | length }} unité(s)</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="mp-table-wrap">
+          <table class="table mp-table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th class="ps-4">{{ t('melodi_product.unite', 'Unité') }}</th>
+                <th>{{ t('melodi_product.systeme_categorie', 'Système / Catégorie') }}</th>
+                <th>{{ t('melodi_product.type_d_unite', 'Type d\'Unité') }}</th>
+                <th>{{ t('melodi_product.ratio_base', 'Ratio / Base') }}</th>
+                <th class="text-end pe-4">{{ t('melodi_product.actions', 'Actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in uoms %}
+              <tr>
+                <td class="ps-4">
+                  <h6 class="mb-0 fw-bold" style="font-size:0.875rem; color:#1e293b;">{{ u.name }}</h6>
+                </td>
+                <td>
+                  {% if u.category_name or u.category %}
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" style="font-size:0.75rem;">
+                    {{ u.category_name or u.category }}
+                  </span>
+                  {% else %}
+                  <span class="badge bg-secondary-subtle text-muted border px-2 py-1" style="font-size:0.75rem;">
+                    {{ t('melodi_product.non_classe', 'Non classé') }}
+                  </span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if u.is_base_unit %}
+                  <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">{{ t('melodi_product.unite_atomique_base', 'Unité Atomique (Base)') }}</span>
+                  {% else %}
+                  <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1">{{ t('melodi_product.unite_derivee', 'Unité Dérivée') }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <code class="fw-bold text-dark font-monospace">{{ u.ratio_to_base }}</code>
+                </td>
+                <td class="text-end pe-4">
+                  <div class="d-flex align-items-center justify-content-end gap-1">
+                    <!-- Quick action: Create System from this UOM -->
+                    <button type="button" 
+                            class="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1"
+                            style="font-size:0.75rem;"
+                            onclick='openCreateSystemModal({{ u | tojson }})'
+                            title="{{ t('melodi_product.creer_systeme_centre', 'Créer un système de mesure centré sur cette unité') }}">
+                      <img src="/static_base_icons?name=category&fill=%234f46e5" style="width:14px;height:14px;">
+                      <span>{{ t('melodi_product.creer_systeme', 'Créer système') }}</span>
+                    </button>
+                    
+                    <button onclick='editUom({{ u | tojson }})' class="btn btn-sm btn-light border-0" title="{{ t('melodi_product.modifier', 'Modifier') }}">
+                      <img src="/static_base_icons?name=edit" alt="{{ t('melodi_product.modifier', 'Modifier') }}" style="width:18px;height:18px;">
+                    </button>
+
+                    <form action="/admin/melodi_product/uom" method="POST" class="d-inline m-0" onsubmit="return confirm('{{ t("melodi_product.confirmer_suppression_uom", "Supprimer cette unité de mesure ?") }}');">
+                      <input type="hidden" name="action_type" value="delete_uom">
+                      <input type="hidden" name="id" value="{{ u.id }}">
+                      <button type="submit" class="btn btn-sm btn-light border-0" title="{{ t('melodi_product.supprimer', 'Supprimer') }}">
+                        <img src="/static_base_icons?name=delete&fill=red" alt="{{ t('melodi_product.supprimer', 'Supprimer') }}" style="width:18px;height:18px;">
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="5" class="text-center py-5 text-muted">
+                  <img src="/static_base_icons?name=square_foot&fill=%23999" alt="" style="width:36px;height:36px;" class="d-block mx-auto mb-2 opacity-50">
+                  {{ t('melodi_product.aucune_unite_de_mesure', 'Aucune unité de mesure enregistrée') }}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Quick Create System From UOM -->
+<div class="modal fade" id="modal_create_system_from_uom" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <form method="POST" action="/admin/melodi_product/uom">
+        <input type="hidden" name="action_type" value="create_category_from_uom">
+        <input type="hidden" name="uom_id" id="modal_uom_id" value="">
+        
+        <div class="modal-header bg-light py-3">
+          <h6 class="modal-title fw-bold mb-0 d-flex align-items-center gap-2">
+            <img src="/static_base_icons?name=category&fill=%234f46e5" style="width:20px;height:20px;">
+            <span>{{ t('melodi_product.creer_un_systeme_a', 'Créer un Système à partir de cette Unité') }}</span>
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ t('melodi_product.fermer', 'Fermer') }}"></button>
+        </div>
+        
+        <div class="modal-body p-3">
+          <p class="small text-muted mb-3">
+            {{ t('melodi_product.creer_un_nouveau_systeme', 'Créer un nouveau système de mesure dont l\'unité de référence de base sera') }} <strong id="modal_uom_name_display" class="text-dark"></strong>.
+          </p>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">{{ t('melodi_product.nom_du_nouveau_systeme', 'Nom du Nouveau Système de Mesure *') }}</label>
+            <input type="text" name="name" id="modal_system_name" required class="form-control form-control-sm" placeholder="Ex: Système Textile, Conditionnement Boîtes">
+          </div>
+        </div>
+
+        <div class="modal-footer bg-light py-2 px-3">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">{{ t('melodi_product.annuler', 'Annuler') }}</button>
+          <button type="submit" class="btn btn-primary btn-sm px-4 fw-bold">{{ t('melodi_product.creer_le_systeme', 'Créer le Système') }}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function recalculateUomRatio() {
+    const nameInput = document.getElementById('uom_name');
+    const refSelect = document.getElementById('uom_reference_uom_id');
+    const typeSelect = document.getElementById('uom_type');
+    const factorInput = document.getElementById('uom_conversion_factor');
+    const ratioInput = document.getElementById('uom_ratio_to_base');
+    const baseCheck = document.getElementById('uom_is_base_unit');
+    const alertBox = document.getElementById('uom_calc_preview');
+
+    const refOpt = refSelect.options[refSelect.selectedIndex];
+    if (!refOpt || !refOpt.value) {
+        alertBox.innerHTML = "Définition manuelle. Saisissez directement le ratio ci-dessous.";
+        return;
+    }
+
+    const refName = refOpt.getAttribute('data-name') || refOpt.text;
+    const refRatio = parseFloat(refOpt.getAttribute('data-ratio') || 1.0);
+    const unitName = nameInput.value.trim() || 'Nouvelle Unité';
+    const relType = typeSelect.value;
+    const factor = floatVal(factorInput.value, 1.0);
+
+    let finalRatio = 1.0;
+    let eqText = "";
+
+    if (relType === 'base') {
+        finalRatio = 1.0;
+        baseCheck.checked = true;
+        eqText = `<strong>${unitName}</strong> est l'Unité de Référence Atomique (Ratio: 1.0).`;
+    } else if (relType === 'bigger') {
+        finalRatio = refRatio * factor;
+        baseCheck.checked = false;
+        eqText = `1 x <strong>${unitName}</strong> = ${factor} x <strong>${refName}</strong> (Ratio final: <code>${finalRatio.toFixed(4)}</code>)`;
+    } else if (relType === 'smaller') {
+        finalRatio = factor !== 0 ? (refRatio / factor) : refRatio;
+        baseCheck.checked = false;
+        eqText = `1 x <strong>${refName}</strong> = ${factor} x <strong>${unitName}</strong> (Ratio final: <code>${finalRatio.toFixed(4)}</code>)`;
+    }
+
+    ratioInput.value = finalRatio.toFixed(4);
+    alertBox.innerHTML = eqText;
+}
+
+function floatVal(val, def) {
+    const p = parseFloat(val);
+    return isNaN(p) ? def : p;
+}
+
+function editUom(u) {
+    document.getElementById('uom_form_title').textContent = "Modifier l'Unité : " + u.name;
+    document.getElementById('btn_cancel_edit').classList.remove('d-none');
+
+    document.getElementById('uom_id').value = u.id;
+    document.getElementById('uom_name').value = u.name;
+    document.getElementById('uom_category_id').value = u.category_id || '';
+    document.getElementById('uom_is_base_unit').checked = !!u.is_base_unit;
+    document.getElementById('uom_ratio_to_base').value = u.ratio_to_base || 1.0;
+    
+    document.getElementById('uom_name').focus();
+}
+
+function resetUomForm() {
+    document.getElementById('uom_form_title').textContent = "Unité de Mesure (UOM)";
+    document.getElementById('btn_cancel_edit').classList.add('d-none');
+
+    document.getElementById('uom_id').value = '';
+    document.getElementById('form_uom').reset();
+    document.getElementById('uom_ratio_to_base').value = 1.0;
+    recalculateUomRatio();
+}
+
+function openCreateSystemModal(u) {
+    document.getElementById('modal_uom_id').value = u.id;
+    document.getElementById('modal_uom_name_display').textContent = u.name;
+    document.getElementById('modal_system_name').value = "Système " + u.name;
+    
+    const modalEl = document.getElementById('modal_create_system_from_uom');
+    const modal = new bootstrap.Modal(modalEl);
+    modal.show();
+}
+</script>

@@ -1,0 +1,98 @@
+<link rel="stylesheet" href="/static/melodi_product/css/product_admin.css">
+
+<!-- Page Header -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="mb-1 fw-bold">{{ t('melodi_product.produits_variations', 'Produits & Variations') }}</h4>
+    <p class="text-muted small mb-0">{{ t('melodi_product.gestion_des_declinaisons_vendables', 'Gestion des déclinaisons vendables (SKU, Prix de base, Attributs)') }}</p>
+  </div>
+  <a href="/admin/melodi_product/products/form" class="btn btn-dark btn-sm shadow-sm d-inline-flex align-items-center gap-1">
+    <img src="/static_base_icons?name=add&fill=white" alt="" style="width:16px;height:16px;">
+    {{ t('melodi_product.ajouter_un_produit', 'Ajouter un Produit') }}
+  </a>
+</div>
+
+<!-- Filters -->
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-body p-3 bg-light-subtle">
+    <form method="GET" action="/admin/melodi_product/products" class="row g-2 align-items-center">
+      <div class="col-md-4">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-white"><img src="/static_base_icons?name=search" alt="" style="width:16px;height:16px;"></span>
+          <input type="text" name="search" class="form-control form-control-sm" placeholder="{{ t('melodi_product.rechercher_par_sku', 'Rechercher par SKU...') }}" value="{{ active_search or '' }}">
+        </div>
+      </div>
+      <div class="col-md-4">
+        <!-- MELODI_CHILDREN:template_filter -->
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-dark btn-sm w-100">{{ t('melodi_product.filtrer', 'Filtrer') }}</button>
+        <a href="/admin/melodi_product/products" class="btn btn-outline-secondary btn-sm" title="{{ t('melodi_product.reinitialiser', 'Réinitialiser') }}">
+          <img src="/static_base_icons?name=clear" alt="Reset" style="width:18px;height:18px;">
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Products Table -->
+<div class="card shadow-sm border-0">
+  <div class="card-body p-0">
+    <div class="mp-table-wrap">
+      <table class="table mp-table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-4">{{ t('melodi_product.sku', 'SKU') }}</th>
+            <th>{{ t('melodi_product.modele_template', 'Modèle / Template') }}</th>
+            <th>{{ t('melodi_product.categorie', 'Catégorie') }}</th>
+            <th>{{ t('melodi_product.marque', 'Marque') }}</th>
+            <th>{{ t('melodi_product.prix_de_base', 'Prix de Base') }}</th>
+            <th>{{ t('melodi_product.statut', 'Statut') }}</th>
+            <th class="text-end pe-4">{{ t('melodi_product.actions', 'Actions') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in products %}
+          <tr>
+            <td class="ps-4 font-monospace fw-bold" style="color:#4f46e5;">{{ p.sku }}</td>
+            <td>
+              <h6 class="mb-0" style="font-size:0.875rem; font-weight:600; color:#1e293b;">{{ p.template_name or '—' }}</h6>
+            </td>
+            <td class="text-muted">{{ p.category_name or '—' }}</td>
+            <td class="text-muted">{{ p.brand_name or '—' }}</td>
+            <td class="fw-semibold">{{ "%.2f"|format(p.base_price) }} <small class="text-muted">{{ t('melodi_product.fcfa', 'FCFA') }}</small></td>
+            <td>
+              {% if p.is_active %}
+              <span class="badge bg-success-subtle text-success border border-success">{{ t('melodi_product.actif', 'Actif') }}</span>
+              {% else %}
+              <span class="badge bg-danger-subtle text-danger border border-danger">{{ t('melodi_product.inactif', 'Inactif') }}</span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-4">
+              <div class="d-flex justify-content-end align-items-center gap-1">
+                <a href="/admin/melodi_product/products/form?id={{ p.id }}" class="btn btn-sm btn-light border-0" title="{{ t('melodi_product.editer', 'Éditer') }}">
+                  <img src="/static_base_icons?name=edit" alt="{{ t('melodi_product.editer', 'Éditer') }}" style="width:18px;height:18px;">
+                </a>
+                <a href="/admin/melodi_product/branch_prices?product_id={{ p.id }}" class="btn btn-sm btn-light border-0" title="{{ t('melodi_product.prix_agences', 'Prix Agences') }}">
+                  <img src="/static_base_icons?name=attach_money&fill=%234f46e5" alt="{{ t('melodi_product.prix', 'Prix') }}" style="width:18px;height:18px;">
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="text-center py-5 text-muted">
+              <img src="/static_base_icons?name=inventory_2&fill=%23999" alt="" style="width:36px;height:36px;" class="d-block mx-auto mb-2 opacity-50">
+              {{ t('melodi_product.aucun_produit_trouve', 'Aucun produit trouvé') }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<style>
+  .table.mp-table h6 { font-size: 0.875rem; color: #2c3034; font-weight: 600; }
+</style>

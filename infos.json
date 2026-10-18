@@ -1,0 +1,6 @@
+{
+    "version": "0.1.0",
+    "name": "melodi_product",
+    "title": "Catalogue Produit & Tarification",
+    "description": "Module core de gestion du catalogue commercial agnostique, déclinaisons, tarification multi-agences et promotions multi-niveaux."
+}
