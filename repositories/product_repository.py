@@ -1,9 +1,11 @@
+from contextlib import asynccontextmanager
 import uuid
 from datetime import datetime
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, AsyncGenerator
 
-from sqlalchemy import select, delete, update, or_
+from sqlalchemy import select, delete, update, or_, func
 from sqlalchemy.orm import selectinload
+from sqlalchemy.ext.asyncio import AsyncSession
 from core.orm.model import text
 from ..models.product_model import (
     BrandModel,
@@ -31,8 +33,61 @@ class ProductRepository:
     def __init__(self, module):
         self.module = module
 
-    def get_session(self):
+    def get_session(self) -> AsyncSession:
         return self.module.app.db.get_session()
+
+    @asynccontextmanager
+    async def _session_scope(self, session: Optional[AsyncSession] = None) -> AsyncGenerator[AsyncSession, None]:
+        """Gère le cycle de vie de la session : utilise la session fournie (sans commit) ou en ouvre une nouvelle."""
+        if session is not None:
+            yield session
+        else:
+            async with self.get_session() as s:
+                s.expire_on_commit = False
+                yield s
+                await s.commit()
+
+    async def get_dashboard_stats(self, limit: int = 10) -> dict:
+        """Agrège les statistiques du catalogue et l'activité récente en une seule session."""
+        async with self.get_session() as session:
+            session.expire_on_commit = False
+            p_count = (await session.execute(select(func.count(ProductModel.id)))).scalar() or 0
+            t_count = (await session.execute(select(func.count(ProductTemplateModel.id)))).scalar() or 0
+            c_count = (await session.execute(select(func.count(ProductCategoryModel.id)))).scalar() or 0
+            b_count = (await session.execute(select(func.count(BrandModel.id)))).scalar() or 0
+
+            now = datetime.utcnow()
+            promo_stmt = select(func.count(PromotionModel.id)).where(
+                PromotionModel.is_active.is_(True),
+                PromotionModel.start_date <= now,
+                PromotionModel.end_date >= now,
+            )
+            promo_count = (await session.execute(promo_stmt)).scalar() or 0
+
+            # Produits récents (5 derniers)
+            recent_prod_stmt = (
+                select(ProductModel)
+                .options(selectinload(ProductModel.template))
+                .order_by(ProductModel.created_at.desc())
+                .limit(5)
+            )
+            recent_prods = list((await session.execute(recent_prod_stmt)).scalars().all())
+
+        # Historique récent des prix (10 derniers)
+        recent_history = await self.get_price_history(limit=limit)
+
+        return {
+            "counts": {
+                "products": p_count,
+                "templates": t_count,
+                "categories": c_count,
+                "brands": b_count,
+                "promotions": promo_count,
+                "active_promotions": promo_count,
+            },
+            "recent_history": [h.to_dict() for h in recent_history],
+            "recent_products": [p.to_dict() for p in recent_prods],
+        }
 
     # ── BRANDS ─────────────────────────────────────────────────────────────
     async def get_all_brands(self, active_only: bool = False) -> List[BrandModel]:
@@ -43,11 +98,9 @@ class ProductRepository:
             res = await session.execute(stmt)
             return list(res.scalars().all())
 
-    async def get_brand_by_id(self, brand_id: str) -> Optional[BrandModel]:
-        async with self.get_session() as session:
-            stmt = select(BrandModel).where(BrandModel.id == brand_id)
-            res = await session.execute(stmt)
-            return res.scalar_one_or_none()
+    async def get_brand_by_id(self, brand_id: str, session: Optional[AsyncSession] = None) -> Optional[BrandModel]:
+        async with self._session_scope(session) as s:
+            return await s.get(BrandModel, brand_id)
 
     async def create_brand(self, data: dict) -> BrandModel:
         async with self.get_session() as session:
@@ -75,13 +128,12 @@ class ProductRepository:
             await session.commit()
             return brand
 
-    async def delete_brand(self, brand_id: str) -> bool:
-        async with self.get_session() as session:
-            brand = await session.get(BrandModel, brand_id)
+    async def delete_brand(self, brand_id: str, session: Optional[AsyncSession] = None) -> bool:
+        async with self._session_scope(session) as s:
+            brand = await s.get(BrandModel, brand_id)
             if not brand:
                 return False
-            await session.delete(brand)
-            await session.commit()
+            await s.delete(brand)
             return True
 
     # ── CATEGORIES ─────────────────────────────────────────────────────────
@@ -95,10 +147,10 @@ class ProductRepository:
             res = await session.execute(stmt)
             return list(res.scalars().all())
 
-    async def get_category_by_id(self, category_id: str) -> Optional[ProductCategoryModel]:
-        async with self.get_session() as session:
+    async def get_category_by_id(self, category_id: str, session: Optional[AsyncSession] = None) -> Optional[ProductCategoryModel]:
+        async with self._session_scope(session) as s:
             stmt = select(ProductCategoryModel).where(ProductCategoryModel.id == category_id)
-            res = await session.execute(stmt)
+            res = await s.execute(stmt)
             return res.scalar_one_or_none()
 
     async def create_category(self, data: dict) -> ProductCategoryModel:
@@ -133,21 +185,52 @@ class ProductRepository:
             await session.commit()
             return cat
 
-    async def delete_category(self, category_id: str) -> bool:
-        async with self.get_session() as session:
-            cat = await session.get(ProductCategoryModel, category_id)
+    async def delete_category(self, category_id: str, session: Optional[AsyncSession] = None) -> bool:
+        async with self._session_scope(session) as s:
+            cat = await s.get(ProductCategoryModel, category_id)
             if not cat:
                 return False
-            await session.delete(cat)
-            await session.commit()
+            await s.delete(cat)
             return True
 
     # ── UOM CATEGORIES & UOM ───────────────────────────────────────────────
     async def get_all_uom_categories(self) -> List[UomCategoryModel]:
         async with self.get_session() as session:
-            stmt = select(UomCategoryModel).order_by(UomCategoryModel.name)
+            session.expire_on_commit = False
+            stmt = select(UomCategoryModel).options(selectinload(UomCategoryModel.uoms)).order_by(UomCategoryModel.name)
             res = await session.execute(stmt)
             return list(res.scalars().all())
+
+    async def get_uom_category_by_id(self, category_id: str, session: Optional[AsyncSession] = None) -> Optional[UomCategoryModel]:
+        async with self._session_scope(session) as s:
+            stmt = (
+                select(UomCategoryModel)
+                .options(selectinload(UomCategoryModel.uoms))
+                .where(UomCategoryModel.id == category_id)
+            )
+            return (await s.execute(stmt)).scalar_one_or_none()
+
+    async def update_uom_category(self, category_id: str, name: str, session: Optional[AsyncSession] = None) -> Optional[UomCategoryModel]:
+        async with self._session_scope(session) as s:
+            cat = await s.get(UomCategoryModel, category_id)
+            if not cat:
+                return None
+            cat.name = name
+            return cat
+
+    async def delete_uom_category(self, category_id: str, session: Optional[AsyncSession] = None) -> bool:
+        async with self._session_scope(session) as s:
+            cat = await s.get(UomCategoryModel, category_id)
+            if not cat:
+                return False
+            await s.delete(cat)
+            return True
+
+    async def is_uom_in_use(self, uom_id: str, session: Optional[AsyncSession] = None) -> bool:
+        async with self._session_scope(session) as s:
+            stmt = select(func.count(ProductTemplateModel.id)).where(ProductTemplateModel.uom_id == uom_id)
+            count = (await s.execute(stmt)).scalar() or 0
+            return count > 0
 
     async def create_uom_category(self, name: str, base_uom_id: Optional[str] = None, uom_ids: Optional[List[str]] = None) -> UomCategoryModel:
         async with self.get_session() as session:
@@ -184,11 +267,10 @@ class ProductRepository:
     async def get_all_uoms(self) -> List[ProductUomModel]:
         return await self.get_all_uom()
 
-    async def get_uom_by_id(self, uom_id: str) -> Optional[ProductUomModel]:
-        async with self.get_session() as session:
-            session.expire_on_commit = False
+    async def get_uom_by_id(self, uom_id: str, session: Optional[AsyncSession] = None) -> Optional[ProductUomModel]:
+        async with self._session_scope(session) as s:
             stmt = select(ProductUomModel).where(ProductUomModel.id == uom_id)
-            res = await session.execute(stmt)
+            res = await s.execute(stmt)
             return res.scalar_one_or_none()
 
     async def create_uom(self, data: dict) -> ProductUomModel:
@@ -274,13 +356,12 @@ class ProductRepository:
             await session.commit()
             return uom
 
-    async def delete_uom(self, uom_id: str) -> bool:
-        async with self.get_session() as session:
-            uom = await session.get(ProductUomModel, uom_id)
+    async def delete_uom(self, uom_id: str, session: Optional[AsyncSession] = None) -> bool:
+        async with self._session_scope(session) as s:
+            uom = await s.get(ProductUomModel, uom_id)
             if not uom:
                 return False
-            await session.delete(uom)
-            await session.commit()
+            await s.delete(uom)
             return True
 
     # ── TEMPLATE TYPES (Synchronisés en BDD) ──────────────────────────────
@@ -341,11 +422,10 @@ class ProductRepository:
             res = await session.execute(stmt)
             return list(res.scalars().all())
 
-    async def get_template_by_id(self, template_id: str) -> Optional[ProductTemplateModel]:
-        async with self.get_session() as session:
-            session.expire_on_commit = False
+    async def get_template_by_id(self, template_id: str, session: Optional[AsyncSession] = None) -> Optional[ProductTemplateModel]:
+        async with self._session_scope(session) as s:
             stmt = select(ProductTemplateModel).where(ProductTemplateModel.id == template_id)
-            res = await session.execute(stmt)
+            res = await s.execute(stmt)
             return res.scalar_one_or_none()
 
     async def create_template(self, data: dict, attribute_ids: list = None) -> ProductTemplateModel:
@@ -399,21 +479,53 @@ class ProductRepository:
             await session.commit()
             return tmpl
 
-    async def delete_template(self, template_id: str) -> bool:
-        async with self.get_session() as session:
-            tmpl = await session.get(ProductTemplateModel, template_id)
+    async def delete_template(self, template_id: str, session: Optional[AsyncSession] = None) -> bool:
+        async with self._session_scope(session) as s:
+            tmpl = await s.get(ProductTemplateModel, template_id)
             if not tmpl:
                 return False
-            await session.delete(tmpl)
-            await session.commit()
+            await s.delete(tmpl)
             return True
 
     # ── ATTRIBUTES & VALUES ────────────────────────────────────────────────
     async def get_all_attributes(self) -> List[ProductAttributeModel]:
         async with self.get_session() as session:
-            stmt = select(ProductAttributeModel).order_by(ProductAttributeModel.name)
+            session.expire_on_commit = False
+            stmt = select(ProductAttributeModel).options(selectinload(ProductAttributeModel.values)).order_by(ProductAttributeModel.name)
             res = await session.execute(stmt)
             return list(res.scalars().all())
+
+    async def get_attribute_by_id(self, attribute_id: str, session: Optional[AsyncSession] = None) -> Optional[ProductAttributeModel]:
+        async with self._session_scope(session) as s:
+            stmt = (
+                select(ProductAttributeModel)
+                .options(selectinload(ProductAttributeModel.values))
+                .where(ProductAttributeModel.id == attribute_id)
+            )
+            return (await s.execute(stmt)).scalar_one_or_none()
+
+    async def update_attribute(self, attribute_id: str, data: dict, session: Optional[AsyncSession] = None) -> Optional[ProductAttributeModel]:
+        async with self._session_scope(session) as s:
+            attr = await self.get_attribute_by_id(attribute_id, session=s)
+            if not attr:
+                return None
+            if "name" in data:
+                attr.name = data["name"]
+            if "code" in data:
+                attr.code = data["code"] or None
+            return attr
+
+    async def get_attribute_value_by_id(self, value_id: str, session: Optional[AsyncSession] = None) -> Optional[ProductAttributeValueModel]:
+        async with self._session_scope(session) as s:
+            return await s.get(ProductAttributeValueModel, value_id)
+
+    async def delete_attribute_value(self, value_id: str, session: Optional[AsyncSession] = None) -> bool:
+        async with self._session_scope(session) as s:
+            val = await s.get(ProductAttributeValueModel, value_id)
+            if not val:
+                return False
+            await s.delete(val)
+            return True
 
     async def create_attribute(self, name: str, code: str = None) -> ProductAttributeModel:
         async with self.get_session() as session:
@@ -437,34 +549,81 @@ class ProductRepository:
             await session.commit()
             return val
 
-    async def delete_attribute(self, attribute_id: str) -> bool:
-        async with self.get_session() as session:
-            attr = await session.get(ProductAttributeModel, attribute_id)
+    async def delete_attribute(self, attribute_id: str, session: Optional[AsyncSession] = None) -> bool:
+        async with self._session_scope(session) as s:
+            attr = await s.get(ProductAttributeModel, attribute_id)
             if not attr:
                 return False
-            await session.delete(attr)
-            await session.commit()
+            await s.delete(attr)
             return True
 
     # ── PRODUCTS / VARIANTS ────────────────────────────────────────────────
     async def get_all_products(self, filters: dict = None) -> List[ProductModel]:
         async with self.get_session() as session:
-            stmt = select(ProductModel).order_by(ProductModel.sku)
+            session.expire_on_commit = False
+            stmt = select(ProductModel).options(selectinload(ProductModel.template)).order_by(ProductModel.sku)
             if filters:
                 if filters.get("template_id"):
                     stmt = stmt.where(ProductModel.template_id == filters["template_id"])
                 if filters.get("search"):
                     s = f"%{filters['search']}%"
-                    stmt = stmt.where(ProductModel.sku.ilike(s))
+                    search_filter = ProductModel.sku.ilike(s) | ProductModel.template.has(ProductTemplateModel.name.ilike(s))
+                    stmt = stmt.where(search_filter)
                 if filters.get("active_only"):
                     stmt = stmt.where(ProductModel.is_active.is_(True))
             res = await session.execute(stmt)
             return list(res.scalars().all())
 
-    async def get_product_by_id(self, product_id: str) -> Optional[ProductModel]:
+    async def get_products_paginated(
+        self,
+        filters: Optional[dict] = None,
+        page: int = 1,
+        per_page: int = 50,
+    ) -> dict:
+        """Retourne la liste paginée des produits avec le compte total et recherche sur SKU + Nom de modèle."""
         async with self.get_session() as session:
-            stmt = select(ProductModel).where(ProductModel.id == product_id)
-            res = await session.execute(stmt)
+            session.expire_on_commit = False
+            stmt = select(ProductModel).options(selectinload(ProductModel.template)).order_by(ProductModel.sku)
+            count_stmt = select(func.count(ProductModel.id))
+
+            if filters:
+                if filters.get("template_id"):
+                    stmt = stmt.where(ProductModel.template_id == filters["template_id"])
+                    count_stmt = count_stmt.where(ProductModel.template_id == filters["template_id"])
+                if filters.get("active_only"):
+                    stmt = stmt.where(ProductModel.is_active.is_(True))
+                    count_stmt = count_stmt.where(ProductModel.is_active.is_(True))
+                if filters.get("search"):
+                    s = f"%{filters['search']}%"
+                    search_filter = ProductModel.sku.ilike(s) | ProductModel.template.has(ProductTemplateModel.name.ilike(s))
+                    stmt = stmt.where(search_filter)
+                    count_stmt = count_stmt.where(search_filter)
+
+            total = (await session.execute(count_stmt)).scalar() or 0
+            page = max(1, int(page or 1))
+            per_page = min(100, max(1, int(per_page or 50)))
+            offset = (page - 1) * per_page
+            stmt = stmt.offset(offset).limit(per_page)
+            items = list((await session.execute(stmt)).scalars().all())
+
+            return {
+                "items": [item.to_dict() for item in items],
+                "total": total,
+                "page": page,
+                "per_page": per_page,
+            }
+
+    async def get_product_by_id(self, product_id: str, session: Optional[AsyncSession] = None) -> Optional[ProductModel]:
+        async with self._session_scope(session) as s:
+            stmt = (
+                select(ProductModel)
+                .options(
+                    selectinload(ProductModel.template),
+                    selectinload(ProductModel.variant_attribute_values),
+                )
+                .where(ProductModel.id == product_id)
+            )
+            res = await s.execute(stmt)
             return res.scalar_one_or_none()
 
     async def get_product_by_sku(self, sku: str) -> Optional[ProductModel]:
@@ -568,13 +727,12 @@ class ProductRepository:
             await session.commit()
             return product
 
-    async def delete_product(self, product_id: str) -> bool:
-        async with self.get_session() as session:
-            product = await session.get(ProductModel, product_id)
+    async def delete_product(self, product_id: str, session: Optional[AsyncSession] = None) -> bool:
+        async with self._session_scope(session) as s:
+            product = await s.get(ProductModel, product_id)
             if not product:
                 return False
-            await session.delete(product)
-            await session.commit()
+            await s.delete(product)
             return True
 
     async def _get_branch_geo_info(self, branch_id: str) -> dict:
@@ -584,7 +742,13 @@ class ProductRepository:
         try:
             async with self.get_session() as session:
                 from base.models.branch_model import BranchModel
-                branch = await session.get(BranchModel, branch_id)
+                from base.models.geo_model import CityModel
+                stmt = (
+                    select(BranchModel)
+                    .options(selectinload(BranchModel.city_ref).selectinload(CityModel.region))
+                    .where(BranchModel.branch_id == branch_id)
+                )
+                branch = (await session.execute(stmt)).scalar_one_or_none()
                 if branch:
                     geo["city_id"] = branch.city_id
                     if branch.city_ref:
@@ -762,14 +926,27 @@ class ProductRepository:
             "is_available": is_available,
         })
 
-    async def delete_product_price(self, price_id: str) -> bool:
-        async with self.get_session() as session:
-            obj = await session.get(ProductPriceModel, price_id)
+    async def delete_product_price(self, price_id: str, session: Optional[AsyncSession] = None) -> bool:
+        async with self._session_scope(session) as s:
+            obj = await s.get(ProductPriceModel, price_id)
             if not obj:
                 return False
-            await session.delete(obj)
-            await session.commit()
+            await s.delete(obj)
             return True
+
+    async def get_product_price_by_id(self, price_id: str, session: Optional[AsyncSession] = None) -> Optional[ProductPriceModel]:
+        async with self._session_scope(session) as s:
+            stmt = (
+                select(ProductPriceModel)
+                .options(
+                    selectinload(ProductPriceModel.product).selectinload(ProductModel.template),
+                    selectinload(ProductPriceModel.country),
+                    selectinload(ProductPriceModel.region),
+                    selectinload(ProductPriceModel.city),
+                )
+                .where(ProductPriceModel.id == price_id)
+            )
+            return (await s.execute(stmt)).scalar_one_or_none()
 
     async def get_standard_branch_price_from_view(
         self, product_id: str, branch_id: str
@@ -956,14 +1133,27 @@ class ProductRepository:
             await session.commit()
             return obj
 
-    async def delete_volume_price(self, price_id: str) -> bool:
-        async with self.get_session() as session:
-            obj = await session.get(ProductVolumePriceModel, price_id)
+    async def delete_volume_price(self, price_id: str, session: Optional[AsyncSession] = None) -> bool:
+        async with self._session_scope(session) as s:
+            obj = await s.get(ProductVolumePriceModel, price_id)
             if not obj:
                 return False
-            await session.delete(obj)
-            await session.commit()
+            await s.delete(obj)
             return True
+
+    async def get_volume_price_by_id(self, price_id: str, session: Optional[AsyncSession] = None) -> Optional[ProductVolumePriceModel]:
+        async with self._session_scope(session) as s:
+            stmt = (
+                select(ProductVolumePriceModel)
+                .options(
+                    selectinload(ProductVolumePriceModel.product).selectinload(ProductModel.template),
+                    selectinload(ProductVolumePriceModel.country),
+                    selectinload(ProductVolumePriceModel.region),
+                    selectinload(ProductVolumePriceModel.city),
+                )
+                .where(ProductVolumePriceModel.id == price_id)
+            )
+            return (await s.execute(stmt)).scalar_one_or_none()
 
     async def find_matching_volume_price(
         self, product_id: str, branch_id: str, atomic_qty: float, geo_info: dict = None
@@ -1008,9 +1198,16 @@ class ProductRepository:
             return best_rule
 
     # ── PROMOTIONS ─────────────────────────────────────────────────────────
-    async def get_all_promotions(self, active_only: bool = False) -> List[PromotionModel]:
-        async with self.get_session() as session:
-            stmt = select(PromotionModel).order_by(PromotionModel.start_date.desc())
+    async def get_all_promotions(self, active_only: bool = False, session: Optional[AsyncSession] = None) -> List[PromotionModel]:
+        async with self._session_scope(session) as s:
+            stmt = (
+                select(PromotionModel)
+                .options(
+                    selectinload(PromotionModel.products),
+                    selectinload(PromotionModel.categories),
+                )
+                .order_by(PromotionModel.start_date.desc())
+            )
             if active_only:
                 now = datetime.utcnow()
                 stmt = stmt.where(
@@ -1018,13 +1215,20 @@ class ProductRepository:
                     PromotionModel.start_date <= now,
                     PromotionModel.end_date >= now,
                 )
-            res = await session.execute(stmt)
+            res = await s.execute(stmt)
             return list(res.scalars().all())
 
-    async def get_promotion_by_id(self, promotion_id: str) -> Optional[PromotionModel]:
-        async with self.get_session() as session:
-            stmt = select(PromotionModel).where(PromotionModel.id == promotion_id)
-            res = await session.execute(stmt)
+    async def get_promotion_by_id(self, promotion_id: str, session: Optional[AsyncSession] = None) -> Optional[PromotionModel]:
+        async with self._session_scope(session) as s:
+            stmt = (
+                select(PromotionModel)
+                .options(
+                    selectinload(PromotionModel.products),
+                    selectinload(PromotionModel.categories),
+                )
+                .where(PromotionModel.id == promotion_id)
+            )
+            res = await s.execute(stmt)
             return res.scalar_one_or_none()
 
     async def create_promotion(
@@ -1102,11 +1306,10 @@ class ProductRepository:
             await session.commit()
             return True
 
-    async def delete_promotion(self, promotion_id: str) -> bool:
-        async with self.get_session() as session:
-            promo = await session.get(PromotionModel, promotion_id)
+    async def delete_promotion(self, promotion_id: str, session: Optional[AsyncSession] = None) -> bool:
+        async with self._session_scope(session) as s:
+            promo = await s.get(PromotionModel, promotion_id)
             if not promo:
                 return False
-            await session.delete(promo)
-            await session.commit()
+            await s.delete(promo)
             return True

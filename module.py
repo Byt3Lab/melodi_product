@@ -9,12 +9,21 @@ class MelodiProductModule(ApplicationModule):
     """Point d'entrée principal du module Core Produit & Tarification Multi-Branches."""
 
     def _get_permissions(self):
-        return [
-            Permission(self, "read", "Consulter le catalogue et les prix"),
-            Permission(self, "write", "Gérer les produits, catégories, marques et attributs"),
-            Permission(self, "pricing", "Gérer les prix par agence et l'historique de tarification"),
-            Permission(self, "promotions", "Gérer les promotions multi-niveaux"),
-        ]
+        p_read = Permission(self, "read", "Consulter le catalogue et les prix")
+        p_write = Permission(self, "write", "Gérer les produits, catégories, marques et attributs")
+        p_pricing = Permission(self, "pricing", "Gérer les prix par agence et l'historique de tarification")
+        p_promotions = Permission(self, "promotions", "Gérer les promotions multi-niveaux")
+
+        p_read_colon = Permission(self, "read", "Consulter le catalogue et les prix")
+        p_read_colon.id = "melodi_product:read"
+        p_write_colon = Permission(self, "write", "Gérer les produits, catégories, marques et attributs")
+        p_write_colon.id = "melodi_product:write"
+        p_pricing_colon = Permission(self, "pricing", "Gérer les prix par agence et l'historique de tarification")
+        p_pricing_colon.id = "melodi_product:pricing"
+        p_promotions_colon = Permission(self, "promotions", "Gérer les promotions multi-niveaux")
+        p_promotions_colon.id = "melodi_product:promotions"
+
+        return [p_read, p_write, p_pricing, p_promotions, p_read_colon, p_write_colon, p_pricing_colon, p_promotions_colon]
 
     async def run_dev_migrations(self):
         """Création automatique des tables SQL et de la vue v_active_branch_prices."""
@@ -79,9 +88,11 @@ class MelodiProductModule(ApplicationModule):
             self.log(f"Erreur alterations schema: {e}")
 
     async def create_active_branch_prices_view(self):
-        """Création de la Vue SQL dynamique v_active_branch_prices pour l'héritage tarifaire."""
-        view_sql = """
-        CREATE VIEW IF NOT EXISTS v_active_branch_prices AS
+        """Création de la Vue SQL dynamique v_active_branch_prices pour l'héritage tarifaire avec préfixes dynamiques."""
+        from .config import ProductTables
+
+        view_sql = f"""
+        CREATE OR REPLACE VIEW {ProductTables.VIEW_ACTIVE_BRANCH_PRICES} AS
         WITH branch_geo AS (
             SELECT 
                 b.branch_id,
@@ -117,9 +128,9 @@ class MelodiProductModule(ApplicationModule):
                         END DESC,
                         pp.updated_at DESC
                 ) as rn
-            FROM melodi_product_products p
+            FROM {ProductTables.PRODUCTS} p
             CROSS JOIN branch_geo bg
-            INNER JOIN melodi_product_prices pp ON pp.product_id = p.id
+            INNER JOIN {ProductTables.PRODUCT_PRICES} pp ON pp.product_id = p.id
             WHERE (pp.branch_id = bg.branch_id)
                OR (pp.city_id IS NOT NULL AND pp.city_id = bg.city_id)
                OR (pp.region_id IS NOT NULL AND pp.region_id = bg.region_id)
@@ -139,7 +150,7 @@ class MelodiProductModule(ApplicationModule):
                 ELSE 'base'
             END AS price_source,
             p.base_price AS base_price
-        FROM melodi_product_products p
+        FROM {ProductTables.PRODUCTS} p
         CROSS JOIN base_company_branches b
         LEFT JOIN ranked_prices rp ON rp.product_id = p.id AND rp.branch_id = b.branch_id AND rp.rn = 1;
         """
@@ -163,8 +174,6 @@ class MelodiProductModule(ApplicationModule):
         # 3. Enregistrement des Actions exposées aux autres modules
         self._register_actions()
 
-
-
         # 4. Enregistrement des Routes d'Administration Web (admin_router)
         self.admin_router.add_route("", ProductWebController.dashboard, methods=["GET"])
         self.admin_router.add_route("/products", ProductWebController.admin_products, methods=["GET"])
@@ -182,28 +191,118 @@ class MelodiProductModule(ApplicationModule):
         self.admin_router.add_route("/promotions", ProductWebController.admin_promotions, methods=["GET"])
         self.admin_router.add_route("/promotions/form", ProductWebController.admin_promotion_form, methods=["GET", "POST"])
 
-        # 5. Enregistrement des Endpoints API d'Administration (api_admin_router & api_router)
-        self.api_router.add_route("/products", ProductAPIController.get_products, methods=["GET"])
-        self.api_router.add_route("/categories", ProductAPIController.get_categories, methods=["GET"])
-        self.api_router.add_route("/templates", ProductAPIController.get_templates, methods=["GET"])
-        self.api_router.add_route("/brands", ProductAPIController.get_brands, methods=["GET"])
-        self.api_router.add_route("/uom", ProductAPIController.get_uoms, methods=["GET"])
-        self.api_router.add_route("/attributes", ProductAPIController.get_attributes, methods=["GET"])
-        self.api_router.add_route("/promotions", ProductAPIController.get_promotions, methods=["GET"])
+        # 5. Enregistrement des Endpoints API d'Administration et Publics (api_admin_router & api_router)
+        # Area 1: Dashboard Stats
+        self.api_admin_router.add_route("/dashboard/stats", ProductAPIController.get_dashboard_stats, methods=["GET"])
+        self.api_router.add_route("/dashboard/stats", ProductAPIController.get_dashboard_stats, methods=["GET"])
 
+        # Area 2: Products & Variants
         self.api_admin_router.add_route("/products", ProductAPIController.get_products, methods=["GET"])
-        self.api_admin_router.add_route("/categories", ProductAPIController.get_categories, methods=["GET"])
+        self.api_admin_router.add_route("/products/<id>", ProductAPIController.get_product_detail, methods=["GET"])
+        self.api_admin_router.add_route("/products/save", ProductAPIController.save_product, methods=["POST"])
+        self.api_admin_router.add_route("/products/delete", ProductAPIController.delete_product, methods=["POST", "DELETE"])
+        self.api_router.add_route("/products", ProductAPIController.get_products, methods=["GET"])
+        self.api_router.add_route("/products/<id>", ProductAPIController.get_product_detail, methods=["GET"])
+        self.api_router.add_route("/products/save", ProductAPIController.save_product, methods=["POST"])
+        self.api_router.add_route("/products/delete", ProductAPIController.delete_product, methods=["POST", "DELETE"])
+
+        # Area 3: Templates & Types
         self.api_admin_router.add_route("/templates", ProductAPIController.get_templates, methods=["GET"])
-        self.api_admin_router.add_route("/brands", ProductAPIController.get_brands, methods=["GET"])
-        self.api_admin_router.add_route("/uom", ProductAPIController.get_uoms, methods=["GET"])
-        self.api_admin_router.add_route("/attributes", ProductAPIController.get_attributes, methods=["GET"])
-        self.api_admin_router.add_route("/promotions", ProductAPIController.get_promotions, methods=["GET"])
-        self.api_admin_router.add_route("/products/calculate_price", ProductAPIController.calculate_price, methods=["GET"])
-        self.api_admin_router.add_route("/branch_prices/update", ProductAPIController.update_branch_price, methods=["POST"])
+        self.api_admin_router.add_route("/templates/types", ProductAPIController.get_template_types, methods=["GET"])
+        self.api_admin_router.add_route("/templates/<id>", ProductAPIController.get_template_detail, methods=["GET"])
+        self.api_admin_router.add_route("/templates/save", ProductAPIController.save_template, methods=["POST"])
+        self.api_admin_router.add_route("/templates/delete", ProductAPIController.delete_template, methods=["POST", "DELETE"])
+        self.api_router.add_route("/templates", ProductAPIController.get_templates, methods=["GET"])
+        self.api_router.add_route("/templates/types", ProductAPIController.get_template_types, methods=["GET"])
+        self.api_router.add_route("/templates/<id>", ProductAPIController.get_template_detail, methods=["GET"])
+        self.api_router.add_route("/templates/save", ProductAPIController.save_template, methods=["POST"])
+        self.api_router.add_route("/templates/delete", ProductAPIController.delete_template, methods=["POST", "DELETE"])
+
+        # Area 4: Categories
+        self.api_admin_router.add_route("/categories", ProductAPIController.get_categories, methods=["GET"])
+        self.api_admin_router.add_route("/categories/<id>", ProductAPIController.get_category_detail, methods=["GET"])
         self.api_admin_router.add_route("/categories/save", ProductAPIController.save_category, methods=["POST"])
+        self.api_admin_router.add_route("/categories/delete", ProductAPIController.delete_category, methods=["POST", "DELETE"])
+        self.api_router.add_route("/categories", ProductAPIController.get_categories, methods=["GET"])
+        self.api_router.add_route("/categories/<id>", ProductAPIController.get_category_detail, methods=["GET"])
+        self.api_router.add_route("/categories/save", ProductAPIController.save_category, methods=["POST"])
+        self.api_router.add_route("/categories/delete", ProductAPIController.delete_category, methods=["POST", "DELETE"])
+
+        # Area 5: Brands
+        self.api_admin_router.add_route("/brands", ProductAPIController.get_brands, methods=["GET"])
+        self.api_admin_router.add_route("/brands/<id>", ProductAPIController.get_brand_detail, methods=["GET"])
         self.api_admin_router.add_route("/brands/save", ProductAPIController.save_brand, methods=["POST"])
-        self.api_admin_router.add_route("/uom/save", ProductAPIController.save_uom, methods=["POST"])
+        self.api_admin_router.add_route("/brands/delete", ProductAPIController.delete_brand, methods=["POST", "DELETE"])
+        self.api_router.add_route("/brands", ProductAPIController.get_brands, methods=["GET"])
+        self.api_router.add_route("/brands/<id>", ProductAPIController.get_brand_detail, methods=["GET"])
+        self.api_router.add_route("/brands/save", ProductAPIController.save_brand, methods=["POST"])
+        self.api_router.add_route("/brands/delete", ProductAPIController.delete_brand, methods=["POST", "DELETE"])
+
+        # Area 6: Attributes & Values
+        self.api_admin_router.add_route("/attributes", ProductAPIController.get_attributes, methods=["GET"])
+        self.api_admin_router.add_route("/attributes/<id>", ProductAPIController.get_attribute_detail, methods=["GET"])
         self.api_admin_router.add_route("/attributes/save", ProductAPIController.save_attribute, methods=["POST"])
+        self.api_admin_router.add_route("/attributes/<id>/values", ProductAPIController.add_attribute_value, methods=["POST"])
+        self.api_admin_router.add_route("/attributes/values/save", ProductAPIController.add_attribute_value, methods=["POST"])
+        self.api_admin_router.add_route("/attributes/delete", ProductAPIController.delete_attribute, methods=["POST", "DELETE"])
+        self.api_admin_router.add_route("/attributes/values/delete", ProductAPIController.delete_attribute_value, methods=["POST", "DELETE"])
+        self.api_router.add_route("/attributes", ProductAPIController.get_attributes, methods=["GET"])
+        self.api_router.add_route("/attributes/<id>", ProductAPIController.get_attribute_detail, methods=["GET"])
+        self.api_router.add_route("/attributes/save", ProductAPIController.save_attribute, methods=["POST"])
+        self.api_router.add_route("/attributes/<id>/values", ProductAPIController.add_attribute_value, methods=["POST"])
+        self.api_router.add_route("/attributes/values/save", ProductAPIController.add_attribute_value, methods=["POST"])
+        self.api_router.add_route("/attributes/delete", ProductAPIController.delete_attribute, methods=["POST", "DELETE"])
+        self.api_router.add_route("/attributes/values/delete", ProductAPIController.delete_attribute_value, methods=["POST", "DELETE"])
+
+        # Area 7: Units of Measure (UOM)
+        self.api_admin_router.add_route("/uom", ProductAPIController.get_uoms, methods=["GET"])
+        self.api_admin_router.add_route("/uom/<id>", ProductAPIController.get_uom_detail, methods=["GET"])
+        self.api_admin_router.add_route("/uom_categories", ProductAPIController.get_uom_categories, methods=["GET"])
+        self.api_admin_router.add_route("/uom/save", ProductAPIController.save_uom, methods=["POST"])
+        self.api_admin_router.add_route("/uom_categories/save", ProductAPIController.save_uom_category, methods=["POST"])
+        self.api_admin_router.add_route("/uom/delete", ProductAPIController.delete_uom, methods=["POST", "DELETE"])
+        self.api_admin_router.add_route("/uom_categories/delete", ProductAPIController.delete_uom_category, methods=["POST", "DELETE"])
+        self.api_router.add_route("/uom", ProductAPIController.get_uoms, methods=["GET"])
+        self.api_router.add_route("/uom/<id>", ProductAPIController.get_uom_detail, methods=["GET"])
+        self.api_router.add_route("/uom_categories", ProductAPIController.get_uom_categories, methods=["GET"])
+        self.api_router.add_route("/uom/save", ProductAPIController.save_uom, methods=["POST"])
+        self.api_router.add_route("/uom_categories/save", ProductAPIController.save_uom_category, methods=["POST"])
+        self.api_router.add_route("/uom/delete", ProductAPIController.delete_uom, methods=["POST", "DELETE"])
+        self.api_router.add_route("/uom_categories/delete", ProductAPIController.delete_uom_category, methods=["POST", "DELETE"])
+
+        # Area 8: Standard & Branch Prices
+        self.api_admin_router.add_route("/prices", ProductAPIController.get_prices, methods=["GET"])
+        self.api_admin_router.add_route("/prices/history", ProductAPIController.get_price_history, methods=["GET"])
+        self.api_admin_router.add_route("/branch_prices/update", ProductAPIController.update_branch_price, methods=["POST"])
+        self.api_admin_router.add_route("/prices/save", ProductAPIController.save_price, methods=["POST"])
+        self.api_admin_router.add_route("/prices/delete", ProductAPIController.delete_price, methods=["POST", "DELETE"])
+        self.api_admin_router.add_route("/products/calculate_price", ProductAPIController.calculate_price, methods=["GET"])
+        self.api_router.add_route("/prices", ProductAPIController.get_prices, methods=["GET"])
+        self.api_router.add_route("/prices/history", ProductAPIController.get_price_history, methods=["GET"])
+        self.api_router.add_route("/branch_prices/update", ProductAPIController.update_branch_price, methods=["POST"])
+        self.api_router.add_route("/prices/save", ProductAPIController.save_price, methods=["POST"])
+        self.api_router.add_route("/prices/delete", ProductAPIController.delete_price, methods=["POST", "DELETE"])
+        self.api_router.add_route("/products/calculate_price", ProductAPIController.calculate_price, methods=["GET"])
+
+        # Area 9: Volume Prices
+        self.api_admin_router.add_route("/volume_prices", ProductAPIController.get_volume_prices, methods=["GET"])
+        self.api_admin_router.add_route("/volume_prices/<id>", ProductAPIController.get_volume_price_detail, methods=["GET"])
+        self.api_admin_router.add_route("/volume_prices/save", ProductAPIController.save_volume_price, methods=["POST"])
+        self.api_admin_router.add_route("/volume_prices/delete", ProductAPIController.delete_volume_price, methods=["POST", "DELETE"])
+        self.api_router.add_route("/volume_prices", ProductAPIController.get_volume_prices, methods=["GET"])
+        self.api_router.add_route("/volume_prices/<id>", ProductAPIController.get_volume_price_detail, methods=["GET"])
+        self.api_router.add_route("/volume_prices/save", ProductAPIController.save_volume_price, methods=["POST"])
+        self.api_router.add_route("/volume_prices/delete", ProductAPIController.delete_volume_price, methods=["POST", "DELETE"])
+
+        # Area 10: Promotions
+        self.api_admin_router.add_route("/promotions", ProductAPIController.get_promotions, methods=["GET"])
+        self.api_admin_router.add_route("/promotions/<id>", ProductAPIController.get_promotion_detail, methods=["GET"])
+        self.api_admin_router.add_route("/promotions/save", ProductAPIController.save_promotion, methods=["POST"])
+        self.api_admin_router.add_route("/promotions/delete", ProductAPIController.delete_promotion, methods=["POST", "DELETE"])
+        self.api_router.add_route("/promotions", ProductAPIController.get_promotions, methods=["GET"])
+        self.api_router.add_route("/promotions/<id>", ProductAPIController.get_promotion_detail, methods=["GET"])
+        self.api_router.add_route("/promotions/save", ProductAPIController.save_promotion, methods=["POST"])
+        self.api_router.add_route("/promotions/delete", ProductAPIController.delete_promotion, methods=["POST", "DELETE"])
 
         # 6. Enregistrement de la Navigation Latérale Admin (Sidebar)
         self.register_navigation(

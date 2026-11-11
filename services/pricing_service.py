@@ -127,8 +127,16 @@ class PricingService:
         geo_info = {"city_id": None, "region_id": None, "country_id": None}
         try:
             async with self.module.app.db.get_session() as session:
+                from sqlalchemy import select
+                from sqlalchemy.orm import selectinload
                 from base.models.branch_model import BranchModel
-                branch = await session.get(BranchModel, branch_id)
+                from base.models.geo_model import CityModel, RegionModel
+                stmt = (
+                    select(BranchModel)
+                    .options(selectinload(BranchModel.city_ref).selectinload(CityModel.region))
+                    .where(BranchModel.branch_id == branch_id)
+                )
+                branch = (await session.execute(stmt)).scalar_one_or_none()
                 if branch:
                     geo_info["city_id"] = branch.city_id
                     if branch.city_ref:

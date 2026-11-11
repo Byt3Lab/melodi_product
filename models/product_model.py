@@ -318,7 +318,7 @@ class ProductAttributeValueModel(BaseModel):
     """Valeurs d'Attributs (Ex: Rouge, Bleu, XL)."""
     __tablename__ = ProductTables.ATTRIBUTE_VALUES
     __table_args__ = (
-        UniqueConstraint("attribute_id", "value", name="uq_attribute_value"),
+        UniqueConstraint("attribute_id", "value", name=f"uq_{ProductTables.ATTRIBUTE_VALUES}_value"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -599,15 +599,23 @@ class PromotionModel(BaseModel):
     start_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     end_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    max_usage_limit: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    current_usage_count: Mapped[int] = mapped_column(Integer, default=0)
 
     products: Mapped[List["ProductModel"]] = relationship(
         "ProductModel",
         secondary=ProductTables.PROMOTION_PRODUCTS,
         lazy="selectin",
     )
+    categories: Mapped[List["ProductCategoryModel"]] = relationship(
+        "ProductCategoryModel",
+        secondary=ProductTables.PROMOTION_CATEGORIES,
+        lazy="selectin",
+    )
 
     def to_dict(self) -> dict:
         prods = _get_loaded_rel(self, "products")
+        cats = _get_loaded_rel(self, "categories")
         return {
             "id": self.id,
             "name": self.name,
@@ -619,8 +627,13 @@ class PromotionModel(BaseModel):
             "discount_value": float(self.discount_value or 0.0),
             "start_date": self.start_date.isoformat() if self.start_date else None,
             "end_date": self.end_date.isoformat() if self.end_date else None,
+            "max_usage_limit": self.max_usage_limit,
+            "current_usage_count": self.current_usage_count or 0,
             "is_active": self.is_active,
             "products_count": len(prods) if prods else 0,
+            "categories_count": len(cats) if cats else 0,
+            "product_ids": [p.id for p in (prods or [])],
+            "category_ids": [c.id for c in (cats or [])],
         }
 
 
