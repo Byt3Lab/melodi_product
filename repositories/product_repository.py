@@ -741,8 +741,8 @@ class ProductRepository:
             return geo
         try:
             async with self.get_session() as session:
-                from base.models.branch_model import BranchModel
-                from base.models.geo_model import CityModel
+                from modules.melodi_branches.models.branch_model import BranchModel
+                from modules.melodi_geo.models.geo_model import CityModel
                 stmt = (
                     select(BranchModel)
                     .options(selectinload(BranchModel.city_ref).selectinload(CityModel.region))

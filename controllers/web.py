@@ -550,17 +550,17 @@ class ProductWebController:
         from sqlalchemy import select
         async with request.module.app.db.get_session() as session:
             if city_id:
-                from base.models.geo_model import CityModel
+                from modules.melodi_geo.models.geo_model import CityModel
                 c_obj = (await session.execute(select(CityModel).where(CityModel.id == city_id))).scalar_one_or_none()
                 if c_obj:
                     active_city_name = c_obj.name
             elif region_id:
-                from base.models.geo_model import RegionModel
+                from modules.melodi_geo.models.geo_model import RegionModel
                 r_obj = (await session.execute(select(RegionModel).where(RegionModel.id == region_id))).scalar_one_or_none()
                 if r_obj:
                     active_region_name = r_obj.name
             elif country_id:
-                from base.models.geo_model import CountryModel
+                from modules.melodi_geo.models.geo_model import CountryModel
                 co_obj = (await session.execute(select(CountryModel).where(CountryModel.code_iso == country_id))).scalar_one_or_none()
                 if co_obj:
                     active_country_name = co_obj.name
@@ -736,8 +736,8 @@ class ProductWebController:
 
         countries, regions, cities, branches = [], [], [], []
         try:
-            from base.repositories.geo_repository import GeoRepository
-            from base.repositories.branch_repository import BranchRepository
+            from modules.melodi_geo.repositories.geo_repository import GeoRepository
+            from modules.melodi_branches.repositories.branch_repository import BranchRepository
             geo_repo = GeoRepository(request.module)
             branch_repo = BranchRepository(request.module)
             countries = [c.to_dict() for c in await geo_repo.get_all_countries()]
@@ -886,8 +886,8 @@ class ProductWebController:
         # Charger la hiérarchie géographique et les agences depuis le module base
         countries, regions, cities, branches = [], [], [], []
         try:
-            from base.repositories.geo_repository import GeoRepository
-            from base.repositories.branch_repository import BranchRepository
+            from modules.melodi_geo.repositories.geo_repository import GeoRepository
+            from modules.melodi_branches.repositories.branch_repository import BranchRepository
             geo_repo = GeoRepository(request.module)
             branch_repo = BranchRepository(request.module)
             countries = [c.to_dict() for c in await geo_repo.get_all_countries()]

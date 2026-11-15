@@ -17,7 +17,7 @@ from core.orm.model import (
     Numeric,
 )
 from base.config import BaseTables
-from base.models.geo_model import CountryModel, RegionModel, CityModel
+from modules.melodi_geo.models.geo_model import CountryModel, RegionModel, CityModel
 from ..config import ProductTables
 
 # Dynamic JSON type fallback for PostgreSQL / SQLite

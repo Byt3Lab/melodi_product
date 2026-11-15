@@ -129,8 +129,8 @@ class PricingService:
             async with self.module.app.db.get_session() as session:
                 from sqlalchemy import select
                 from sqlalchemy.orm import selectinload
-                from base.models.branch_model import BranchModel
-                from base.models.geo_model import CityModel, RegionModel
+                from modules.melodi_branches.models.branch_model import BranchModel
+                from modules.melodi_geo.models.geo_model import CityModel, RegionModel
                 stmt = (
                     select(BranchModel)
                     .options(selectinload(BranchModel.city_ref).selectinload(CityModel.region))
