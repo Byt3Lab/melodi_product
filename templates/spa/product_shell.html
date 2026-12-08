@@ -1,0 +1,84 @@
+<link rel="stylesheet" href="{{ _url('static', {'module': 'melodi_product', 'path': ['spa', 'product', 'product.css']}) }}">
+
+<div class="container-fluid py-3 px-3 px-md-4 melodi-product-spa">
+  <script type="application/json" id="melodi-product-i18n">{{ {
+    'title': t('product.title', 'Catalogue Produits & Services'),
+    'subtitle': t('product.subtitle', 'Référentiel autonome des articles, services, cotisations, catégories et unités de mesure.'),
+    'refresh': t('product.refresh', 'Actualiser'),
+    'seedDefaults': t('product.seed_defaults', 'Initialiser'),
+    'seedConfirm': t('product.seed_confirm', 'Créer les catégories et unités de mesure par défaut ?'),
+    'seedSuccess': t('product.seed_success', 'Catégories et unités initialisées avec succès.'),
+    'newProduct': t('product.new_product', 'Nouveau produit / service'),
+    'newCategory': t('product.new_category', 'Nouvelle catégorie'),
+    'newUom': t('product.new_uom', 'Nouvelle unité'),
+    'tabProducts': t('product.tab_products', 'Produits & Services'),
+    'tabCategories': t('product.tab_categories', 'Catégories'),
+    'tabUoms': t('product.tab_uoms', 'Unités de mesure'),
+    'kpiProducts': t('product.kpi_products', 'Articles'),
+    'kpiActive': t('product.kpi_active', 'Actifs'),
+    'kpiCategories': t('product.kpi_categories', 'Catégories'),
+    'kpiUoms': t('product.kpi_uoms', 'Unités'),
+    'searchPlaceholder': t('product.search_placeholder', 'Rechercher par SKU, nom, code-barres...'),
+    'filterSourcePlaceholder': t('product.filter_source_placeholder', 'Filtrer par module origine (ex: byt3lab_asso)...'),
+    'colSku': t('product.col_sku', 'SKU'),
+    'colName': t('product.col_name', 'Désignation'),
+    'colType': t('product.col_type', 'Type'),
+    'colPrice': t('product.col_price', 'Prix unitaire'),
+    'colSource': t('product.col_source', 'Origine'),
+    'colStatus': t('product.col_status', 'Statut'),
+    'colActions': t('product.col_actions', 'Actions'),
+    'colCode': t('product.col_code', 'Code'),
+    'colSymbol': t('product.col_symbol', 'Symbole'),
+    'statusActive': t('product.status_active', 'Actif'),
+    'statusInactive': t('product.status_inactive', 'Inactif'),
+    'typeService': t('product.type_service', 'Service'),
+    'typeGoods': t('product.type_goods', 'Marchandise'),
+    'typeMembership': t('product.type_membership', 'Cotisation / Adhésion'),
+    'typeSubscription': t('product.type_subscription', 'Abonnement'),
+    'typeDigital': t('product.type_digital', 'Numérique'),
+    'fieldSku': t('product.field_sku', 'SKU / Référence'),
+    'fieldName': t('product.field_name', 'Désignation'),
+    'fieldType': t('product.field_type', 'Type'),
+    'fieldCategory': t('product.field_category', 'Catégorie'),
+    'fieldUom': t('product.field_uom', 'Unité'),
+    'fieldPrice': t('product.field_price', 'Prix unitaire'),
+    'fieldCurrency': t('product.field_currency', 'Devise'),
+    'fieldTaxRate': t('product.field_tax_rate', 'Taux de taxe (%)'),
+    'fieldDescription': t('product.field_description', 'Description'),
+    'fieldActive': t('product.field_active', 'Actif'),
+    'fieldCode': t('product.field_code', 'Code'),
+    'fieldSymbol': t('product.field_symbol', 'Symbole'),
+    'edit': t('product.edit', 'Modifier'),
+    'delete': t('product.delete', 'Supprimer'),
+    'save': t('product.save', 'Enregistrer'),
+    'cancel': t('product.cancel', 'Annuler'),
+    'deleteConfirm': t('product.delete_confirm', 'Confirmer la suppression définitive ?'),
+    'savedSuccess': t('product.saved_success', 'Enregistré avec succès.'),
+    'deletedSuccess': t('product.deleted_success', 'Supprimé avec succès.'),
+    'emptyTitle': t('product.empty_title', 'Aucun article dans le catalogue'),
+    'emptyDesc': t('product.empty_desc', 'Ajoutez un produit/service ou laissez un module métier alimenter le catalogue.')
+  } | tojson }}</script>
+
+  <div id="melodi-product-app">
+    {# Squelette de chargement serveur (zéro FOUC avant hydratation MelodiJS) #}
+    <div class="ds-card p-3 p-md-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between gap-3 mb-4">
+        <div>
+          <div class="ds-skeleton-line mb-2" style="width: 240px; height: 28px;"></div>
+          <div class="ds-skeleton-line" style="width: 300px; height: 16px;"></div>
+        </div>
+        <div class="ds-skeleton-line" style="width: 180px; height: 40px;"></div>
+      </div>
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3"><div class="ds-skeleton-line" style="height: 76px;"></div></div>
+        <div class="col-6 col-md-3"><div class="ds-skeleton-line" style="height: 76px;"></div></div>
+        <div class="col-6 col-md-3"><div class="ds-skeleton-line" style="height: 76px;"></div></div>
+        <div class="col-6 col-md-3"><div class="ds-skeleton-line" style="height: 76px;"></div></div>
+      </div>
+      <div class="ds-skeleton-line mb-2" style="width: 100%; height: 48px;"></div>
+      <div class="ds-skeleton-line" style="width: 100%; height: 48px;"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="{{ _url('static', {'module': 'melodi_product', 'path': ['spa', 'product', 'app.js']}) }}"></script>

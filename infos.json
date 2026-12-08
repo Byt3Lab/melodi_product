@@ -1,6 +1,13 @@
 {
-    "version": "0.1.0",
-    "name": "melodi_product",
-    "title": "Catalogue Produit & Tarification",
-    "description": "Module core de gestion du catalogue commercial agnostique, déclinaisons, tarification multi-agences et promotions multi-niveaux."
+  "name": "melodi_product",
+  "title": "MELODI Catalogue Produits & Services",
+  "version": "2.0.0",
+  "description": "Catalogue universel autonome de produits, services, cotisations et tarifs (catégories, unités de mesure, règles de prix, VirtualFKs et traçabilité d'origine).",
+  "author": "BYT3LAB",
+  "category": "catalog",
+  "icon": "inventory_2",
+  "depends": [
+    "base"
+  ],
+  "depends_python": []
 }
